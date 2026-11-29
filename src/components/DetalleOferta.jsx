@@ -39,7 +39,7 @@ export default function DetalleOferta({ empleo, onCerrar, onSolicitarLogin, most
         if (!activa) return;
         const encontrada = Array.isArray(ofertas) ? ofertas.find((x) => x.id === id) : null;
         if (encontrada) setCompleta({ ...empleo, ...encontrada });
-        else if (!texto(empleo?.descripcion)) setError('No se pudo recuperar el detalle completo de esta oferta. Puede que ya no estÃ© publicada.');
+        else if (!texto(empleo?.descripcion)) setError('No se pudo recuperar el detalle completo de esta oferta. Puede que ya no esté publicada.');
       } catch {
         if (activa && !texto(empleo?.descripcion)) setError('No se pudieron consultar los detalles completos de la oferta.');
       } finally { if (activa) setCargando(false); }
@@ -56,29 +56,29 @@ export default function DetalleOferta({ empleo, onCerrar, onSolicitarLogin, most
     <section role="dialog" aria-modal="true" aria-labelledby="titulo-detalle-unificado" className="flex max-h-[85vh] w-full max-w-[1000px] flex-col overflow-hidden rounded-2xl bg-white shadow-2xl">
       <div className="flex shrink-0 items-start justify-between gap-3 border-b border-primary-100 bg-gradient-to-r from-primary-50 to-white px-5 py-4"><div><p className="text-[11px] font-bold uppercase tracking-wide text-primary-700">Detalle de la oferta</p><h2 id="titulo-detalle-unificado" className="mt-1 text-xl font-bold text-slate-900 sm:text-2xl">{titulo}</h2></div><button type="button" onClick={onCerrar} aria-label="Cerrar detalle" className="cursor-pointer rounded-lg p-1.5 text-slate-500 hover:bg-slate-100"><X size={21}/></button></div>
       <div className="min-h-0 overflow-y-auto px-4 py-4 sm:px-5">
-        {cargando && <p role="status" className="mb-3 text-xs text-slate-500">Consultando informaciÃ³n actualizada de la oferta...</p>}
+        {cargando && <p role="status" className="mb-3 text-xs text-slate-500">Consultando información actualizada de la oferta...</p>}
         {error && <p role="alert" className="mb-3 rounded-lg border border-amber-200 bg-amber-50 p-3 text-xs text-amber-800">{error}</p>}
         <div className="grid items-start gap-4 lg:grid-cols-[minmax(0,1fr)_280px]">
           <div className="min-w-0 space-y-3">
-            <section className={tarjeta}><h3 className={encabezado}><FileText size={17}/> DescripciÃ³n de la oferta</h3><p className="whitespace-pre-wrap break-words rounded-lg bg-slate-50 p-3 text-sm leading-relaxed text-slate-700">{texto(completa?.descripcion) || 'DescripciÃ³n no disponible.'}</p></section>
+            <section className={tarjeta}><h3 className={encabezado}><FileText size={17}/> Descripción de la oferta</h3><p className="whitespace-pre-wrap break-words rounded-lg bg-slate-50 p-3 text-sm leading-relaxed text-slate-700">{texto(completa?.descripcion) || 'Descripción no disponible.'}</p></section>
             <section className={tarjeta}><h3 className={encabezado}><ClipboardList size={17}/> Requisitos de la oferta</h3><p className="whitespace-pre-wrap break-words rounded-lg bg-slate-50 p-3 text-sm leading-relaxed text-slate-700">{texto(completa?.requisitos) || 'No se especificaron requisitos.'}</p></section>
             {Array.isArray(empleo?.coincidencias) && empleo.coincidencias.length > 0 && <section className={tarjeta}><h3 className="mb-3 flex items-center gap-2 text-sm font-bold text-emerald-700"><CheckCircle2 size={17}/> Requisitos coincidentes</h3><div className="flex flex-wrap gap-1.5">{empleo.coincidencias.map((item, i) => <span key={i} className="rounded-lg border border-emerald-200 bg-emerald-50 px-2 py-1 text-xs font-medium text-emerald-700">{String(item)}</span>)}</div></section>}
-            {Array.isArray(empleo?.requisitosFaltantes) && empleo.requisitosFaltantes.length > 0 && <section className={tarjeta}><h3 className="mb-3 flex items-center gap-2 text-sm font-bold text-amber-700"><Target size={17}/> Requisitos no cumplidos</h3><div className="flex flex-wrap gap-1.5">{empleo.requisitosFaltantes.map((item, i) => <span key={i} className="rounded-lg border border-amber-200 bg-amber-50 px-2 py-1 text-xs font-medium text-amber-800">{String(item)}</span>)}</div><p className="mt-2 text-xs text-slate-500">No cumplir un requisito de la oferta no significa que tu perfil estÃ© incompleto.</p></section>}
+            {Array.isArray(empleo?.requisitosFaltantes) && empleo.requisitosFaltantes.length > 0 && <section className={tarjeta}><h3 className="mb-3 flex items-center gap-2 text-sm font-bold text-amber-700"><Target size={17}/> Requisitos no cumplidos</h3><div className="flex flex-wrap gap-1.5">{empleo.requisitosFaltantes.map((item, i) => <span key={i} className="rounded-lg border border-amber-200 bg-amber-50 px-2 py-1 text-xs font-medium text-amber-800">{String(item)}</span>)}</div><p className="mt-2 text-xs text-slate-500">No cumplir un requisito de la oferta no significa que tu perfil esté incompleto.</p></section>}
             {compatibilidad != null && <IndicadorCompatibilidad porcentaje={compatibilidad}/>}          
           </div>
           <aside className="flex min-w-0 flex-col gap-3">
             <section className="order-2 rounded-xl border border-primary-100 bg-primary-50/50 p-3">
               <h3 className={encabezado}>Condiciones de la oferta</h3>
               <div className="space-y-3">
-                <div className="flex items-start gap-2"><MapPin size={17} className="mt-0.5 shrink-0 text-primary-600"/><div><p className="text-xs text-slate-500">UbicaciÃ³n</p><p className="break-words text-sm font-medium text-slate-700">{valor(completa?.ubicacion)}</p></div></div>
-                <div className="flex items-start gap-2"><BriefcaseBusiness size={17} className="mt-0.5 shrink-0 text-primary-600"/><div><p className="text-xs text-slate-500">Modalidad y contrataciÃ³n</p><p className="text-sm font-medium text-slate-700">{valor(completa?.modalidad)} Â· {valor(completa?.tipoContrato)}</p></div></div>
-                <div className="flex items-start gap-2"><Banknote size={17} className="mt-0.5 shrink-0 text-primary-600"/><div><p className="text-xs text-slate-500">RemuneraciÃ³n</p><p className="text-sm font-medium text-slate-700">{moneda(completa?.salarioMin)} â€“ {moneda(completa?.salarioMax)}</p></div></div>
+                <div className="flex items-start gap-2"><MapPin size={17} className="mt-0.5 shrink-0 text-primary-600"/><div><p className="text-xs text-slate-500">Ubicación</p><p className="break-words text-sm font-medium text-slate-700">{valor(completa?.ubicacion)}</p></div></div>
+                <div className="flex items-start gap-2"><BriefcaseBusiness size={17} className="mt-0.5 shrink-0 text-primary-600"/><div><p className="text-xs text-slate-500">Modalidad y contratación</p><p className="text-sm font-medium text-slate-700">{valor(completa?.modalidad)} · {valor(completa?.tipoContrato)}</p></div></div>
+                <div className="flex items-start gap-2"><Banknote size={17} className="mt-0.5 shrink-0 text-primary-600"/><div><p className="text-xs text-slate-500">Remuneración</p><p className="text-sm font-medium text-slate-700">{moneda(completa?.salarioMin)} – {moneda(completa?.salarioMax)}</p></div></div>
                 {completa?.fechaCierre && <div className="flex items-start gap-2"><CalendarDays size={17} className="mt-0.5 shrink-0 text-primary-600"/><div><p className="text-xs text-slate-500">Fecha de cierre</p><p className="text-sm font-medium text-slate-700">{new Date(completa.fechaCierre).toLocaleDateString('es-AR')}</p></div></div>}
               </div>
               {compatibilidad != null && <div className="mt-4 border-t border-primary-100 pt-3"></div>}
             </section>
-            {(sinAcciones || mostrarAcciones) && <section className={`${tarjeta} order-1 relative z-20`}><h3 className="mb-2 text-sm font-bold text-slate-800">Gestionar postulaciÃ³n</h3>
-              {sinAcciones && <p className="rounded-lg border border-amber-200 bg-amber-50 p-3 text-xs text-amber-800">{empleo.motivoNoDisponible || 'Esta oferta no estÃ¡ disponible para postularse.'}</p>}
+            {(sinAcciones || mostrarAcciones) && <section className={`${tarjeta} order-1 relative z-20`}><h3 className="mb-2 text-sm font-bold text-slate-800">Gestionar postulación</h3>
+              {sinAcciones && <p className="rounded-lg border border-amber-200 bg-amber-50 p-3 text-xs text-amber-800">{empleo.motivoNoDisponible || 'Esta oferta no está disponible para postularse.'}</p>}
               {mostrarAcciones && !sinAcciones && <div className="[&>div]:!mt-0 [&_button]:!py-2 [&_button]:!text-xs [&_[role=menu]]:!static [&_[role=menu]]:!min-w-0 [&_[role=menu]]:!shadow-sm"><AccionesPostulacion empleo={completa} onSolicitarLogin={onSolicitarLogin}/></div>}
             </section>}
           </aside>

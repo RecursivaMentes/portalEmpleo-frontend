@@ -82,7 +82,7 @@ export default function FormDatosPersonales({ actualizar = false, onRegistrado, 
         const siguiente = { ...datos, ...cambios };
         setDatos(siguiente);
         setOriginal(siguiente);
-        setExito('Datos personales actualizados correctamente.');
+        window.dispatchEvent(new CustomEvent('recursiva:aviso', { detail: { mensaje: 'Datos personales actualizados correctamente.', tipo: 'exito' } }));
       } else {
         await registrarse({ nombre: datos.nombre.trim(), apellido: datos.apellido.trim(), email: datos.email.trim(), password: datos.password });
         if (onRegistrado) onRegistrado();

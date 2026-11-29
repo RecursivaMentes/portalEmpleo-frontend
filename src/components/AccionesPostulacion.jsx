@@ -117,13 +117,13 @@ export default function AccionesPostulacion({ empleo, onSolicitarLogin, mostrarD
           setPostulacionId(resultado.postulacionId || null); setGuardado(false); setTrabajo(null);
           avisar('Tu postulación se envió correctamente.'); break;
         case 'PendienteAprobacionCv':
-          setTrabajo(resultado); avisar('Revisá los cambios del CV antes de continuar.'); break;
+          setTrabajo(resultado); break;
         case 'PendienteAprobacion':
-          setTrabajo(resultado); avisar('La propuesta está lista para tu aprobación.'); break;
+          setTrabajo(resultado); break;
         case 'Fallida': avisar('No se pudo completar la preparación.', 'error'); break;
-        case 'Cancelada': avisar('La preparación fue cancelada.'); break;
+        case 'Cancelada': avisar('La preparación fue cancelada.', 'neutro'); break;
         default:
-          if (resultado?.id) { setTrabajo(resultado); avisar('La IA está preparando la postulación.'); }
+          if (resultado?.id) { setTrabajo(resultado); }
           else avisar('No se pudo confirmar el estado de la preparación.', 'error');
       }
     } catch (error) { avisar(error.message, 'error'); }
@@ -137,11 +137,11 @@ export default function AccionesPostulacion({ empleo, onSolicitarLogin, mostrarD
       if (descartada) {
         await restaurarOferta(empleoId);
         setDescartada(false);
-        avisar('La oferta vuelve a estar disponible para el agente.');
+        avisar('La oferta vuelve a interesarte.', 'info');
       } else {
         await descartarOferta(empleoId);
         setDescartada(true); setGuardado(false);
-        avisar('El agente ya no seleccionará esta oferta automáticamente.');
+        avisar('Oferta marcada como «No me interesa».', 'info');
       }
       setConfirmandoDescarte(false);
     } catch (error) { avisar(error.message, 'error'); }

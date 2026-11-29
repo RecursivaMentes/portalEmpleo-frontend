@@ -17,7 +17,7 @@ export default function CancelarPreparacion({ preparacion, onCancelada, disabled
     try {
       const resultado = await cancelarPreparacion(preparacion.id, quitar, excluir);
       setConfirmacion(null);
-      avisar(resultado?.estado === 'CancelacionSolicitada' ? 'Se solicitó detener la preparación.' : 'Preparación cancelada.');
+      avisar(resultado?.estado === 'CancelacionSolicitada' ? 'Se solicitó detener la preparación.' : 'Preparación cancelada.', resultado?.estado === 'CancelacionSolicitada' ? 'info' : 'neutro');
       await onCancelada?.(resultado);
     } catch (e) { avisar(e.message, 'error'); }
     finally { setOcupado(false); }

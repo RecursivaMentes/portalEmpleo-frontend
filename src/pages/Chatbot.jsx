@@ -96,7 +96,7 @@ const Chatbot=({ onCerrar, peticion })=> {
                 resultado.mensajeUsuario,
                 resultado.respuesta,
             ]);
-            window.dispatchEvent(new Event('chat-respondio'));
+            window.dispatchEvent(new CustomEvent('chat-respondio', { detail: { perfilLaboralModificado: resultado.perfilLaboralModificado === true } }));
         } catch (error) {
             console.error("Error al enviar el mensaje:", error);
             // Si la API falla no guarda nada: se quita el mensaje y se devuelve el texto al cuadro para reintentar.

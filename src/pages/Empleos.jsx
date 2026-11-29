@@ -1,4 +1,5 @@
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
+import { useSearchParams } from "react-router-dom";
 import { Banknote, MapPin, CodeXml, ArrowRight } from "lucide-react";
 import SearchBar from "../components/SearchBar";
 import DetalleOferta from '../components/DetalleOferta';
@@ -45,6 +46,13 @@ export default function Empleos({ onSolicitarLogin }) {
   const [cargando, setCargando] = useState(false);
   const [error, setError] = useState("");
   const [empleoSeleccionado, setEmpleoSeleccionado] = useState(null);
+  const [parametros, setParametros] = useSearchParams();
+  const idOferta = parametros.get('oferta');
+  const ofertaDirecta = useMemo(() => idOferta ? empleos.find(x => x.id === idOferta) || null : null, [idOferta, empleos]);
+  function cerrarDetalle() {
+    setEmpleoSeleccionado(null);
+    if (idOferta) setParametros(actual => { const siguiente = new URLSearchParams(actual); siguiente.delete('oferta'); return siguiente; }, { replace: true });
+  }
 
   async function buscar(filtrosConsulta) {
     setCargando(true);
@@ -206,7 +214,7 @@ export default function Empleos({ onSolicitarLogin }) {
         </section>
       </div>
 
-      {empleoSeleccionado && <DetalleOferta empleo={empleoSeleccionado} onCerrar={() => setEmpleoSeleccionado(null)} onSolicitarLogin={onSolicitarLogin}/>} 
+      {(ofertaDirecta || empleoSeleccionado) && <DetalleOferta empleo={ofertaDirecta || empleoSeleccionado} onCerrar={cerrarDetalle} onSolicitarLogin={onSolicitarLogin}/>}
     </main>
   );
 }

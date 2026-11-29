@@ -35,7 +35,7 @@ export const iniciarSesion = async (usuario) => {
     //ID en memoria antes de disparar 'auth-changed'
     await obtenerDatosPersonales();
     window.dispatchEvent(new Event('auth-changed'));
-    window.dispatchEvent(new CustomEvent('recursiva:aviso', { detail: { mensaje: 'Iniciaste sesión correctamente.' } }));
+
     return data;
   } catch (error) {
     throw interpretarError(error, 'No se pudo iniciar sesión.');
@@ -50,7 +50,7 @@ export const cerrarSesion = async () => {
   } finally {
     usuarioIdEnMemoria = null; // limpia el ID de memoria
     window.dispatchEvent(new Event('auth-changed'));
-    window.dispatchEvent(new CustomEvent('recursiva:aviso', { detail: { mensaje: 'Cerraste sesión correctamente.' } }));
+
   }
 };
 

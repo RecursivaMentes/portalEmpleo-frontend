@@ -9,7 +9,7 @@ const opciones = [
   ['Asistida', 'Asistida', 'El agente busca ofertas y prepara las propuestas. Vos revisás y autorizás cada envío.', 'border-amber-200 bg-amber-50 text-amber-900', 'border-amber-500 ring-amber-200'],
   ['Automatica', 'Automática', 'El agente selecciona y envía postulaciones respetando tus límites. Si necesita cambiar tu CV, primero pide tu aprobación.', 'border-emerald-200 bg-emerald-50 text-emerald-900', 'border-emerald-600 ring-emerald-200'],
 ];
-const ordenes = [['Prioridad', 'Prioridad calculada'], ['Compatibilidad', 'Compatibilidad'], ['FechaCierre', 'Fecha de cierre'], ['Antiguos', 'Más antiguas'], ['Recientes', 'Más recientes'], ['Manual', 'Orden manual (elegido por vos)']];
+const ordenes = [['Prioridad', 'Prioridad'], ['Compatibilidad', 'Compatibilidad'], ['FechaCierre', 'Fecha de cierre'], ['Antiguos', 'Más antiguas'], ['Recientes', 'Más recientes'], ['Manual', 'Orden manual']];
 const campo = 'mt-2 w-full rounded-xl border border-slate-300 bg-white px-4 py-3 text-sm focus:border-primary-500 focus:outline-none focus:ring-2 focus:ring-primary-100';
 const errorLegible = (e) => e.response?.data?.message || e.response?.data?.mensaje || 'No se pudo completar la operación. Comprobá que las APIs estén disponibles.';
 
@@ -19,7 +19,7 @@ export default function ConfiguracionPostulaciones() {
   const [cargando, setCargando] = useState(true);
   const [guardando, setGuardando] = useState(false);
   const [error, setError] = useState('');
-  const [exito, setExito] = useState('');
+
   useEffect(() => {
     let activo = true;
     axios.get(url, { withCredentials: true })
@@ -28,17 +28,17 @@ export default function ConfiguracionPostulaciones() {
       .finally(() => { if (activo) setCargando(false); });
     return () => { activo = false; };
   }, []);
-  function editar(nombre, valor) { setDatos((v) => ({ ...v, [nombre]: valor })); setError(''); setExito(''); }
+  function editar(nombre, valor) { setDatos((v) => ({ ...v, [nombre]: valor })); setError(''); }
   async function guardar(e) {
     e.preventDefault(); if (guardando || !datos) return;
     if (datos.compatibilidadMinima < 10 || datos.compatibilidadMinima > 100) { setError('La compatibilidad debe estar entre 10 y 100 %.'); return; }
     if (datos.limiteDiario < 1 || datos.limiteDiario > 15) { setError('El límite diario debe estar entre 1 y 15.'); return; }
-    setGuardando(true); setError(''); setExito('');
+    setGuardando(true); setError('');
     try {
         const { data } = await axios.put(url, datos, { withCredentials: true });
       notificarCambioOfertas('configuracion-agente');
-      setDatos(data); setOriginal(JSON.stringify(data)); setExito('Configuración guardada correctamente.');
-      window.dispatchEvent(new CustomEvent('recursiva:aviso', { detail: { mensaje: 'Configuración guardada correctamente.' } }));
+      setDatos(data); setOriginal(JSON.stringify(data));
+      window.dispatchEvent(new CustomEvent('recursiva:aviso', { detail: { mensaje: 'Configuración de postulaciones guardada.', tipo: 'exito' } }));
     } catch (e) { setError(errorLegible(e)); }
     finally { setGuardando(false); }
   }
@@ -84,7 +84,7 @@ export default function ConfiguracionPostulaciones() {
         </div>
         <p className="text-xs text-slate-500">Las preferencias laborales y la zona horaria existentes se conservarán al guardar.</p>
         {error && <p role="alert" className="rounded-xl border border-red-200 bg-red-50 p-4 text-sm text-red-700">{error}</p>}
-        {exito && <p role="status" className="rounded-xl border border-emerald-200 bg-emerald-50 p-4 text-sm text-emerald-800">{exito}</p>}
+
         <div className="flex justify-end"><button type="submit" disabled={guardando || JSON.stringify(datos) === original} className="inline-flex items-center gap-2 rounded-xl bg-primary-600 px-5 py-3 text-sm font-semibold text-white disabled:opacity-50">{guardando ? <LoaderCircle size={17} className="animate-spin"/> : <Save size={17}/>}Guardar configuración</button></div>
       </form>}</div>
   </main>;

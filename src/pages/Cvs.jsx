@@ -1,4 +1,5 @@
-import { useEffect, useState, useRef } from "react";
+import { useEffect, useState } from "react";
+import { useSearchParams } from "react-router-dom";
 import { FileText, LoaderCircle, Download, Plus, X, Pencil, Trash2, Upload, Sparkles, Eye, MessageSquare } from "lucide-react";
 import { obtenerCvs, obtenerCv, obtenerVistaPreviaCv, descargarCv, descargarArchivoCv, crearCv, actualizarCv, eliminarCv, subirCv, generarCvIA } from "../services/cvsService";
 import { obtenerMensajeErrorCv, obtenerMensajeErrorDescargaCv } from "../services/cvErrors";
@@ -17,6 +18,8 @@ const formularioIAVacio = {
 };
 
 export default function Cvs() {
+  const [parametros, setParametros] = useSearchParams();
+  const cvSolicitado = parametros.get('cv');
   const [cvs, setCvs] = useState([]);
   const [cargando, setCargando] = useState(true);
   const [error, setError] = useState("");
@@ -39,7 +42,31 @@ export default function Cvs() {
 
   const [vistaPrevia, setVistaPrevia] = useState(null);
   const [cargandoVistaPrevia, setCargandoVistaPrevia] = useState(false);
-  const [notificacion, setNotificacion] = useState(null);
+  useEffect(() => {
+    if (!cvSolicitado || cargando || error) return;
+    let activo = true;
+    const cv = cvs.find(item => item.id === cvSolicitado);
+    const limpiar = () => setParametros(actual => { const siguiente = new URLSearchParams(actual); siguiente.delete('cv'); return siguiente; }, { replace: true });
+    Promise.resolve().then(async () => {
+      if (!activo) return;
+      if (!cv) {
+        window.dispatchEvent(new CustomEvent('recursiva:aviso', { detail: { mensaje: 'El currículum ya no está disponible.', tipo: 'info' } }));
+        limpiar(); return;
+      }
+      setVista('listado'); setCargandoVistaPrevia(true);
+      try {
+        const url = await obtenerVistaPreviaCv(cv.id);
+        if (!activo) { URL.revokeObjectURL(url); return; }
+        setVistaPrevia({ titulo: cv.titulo, url });
+      } catch {
+        if (activo) window.dispatchEvent(new CustomEvent('recursiva:aviso', { detail: { mensaje: 'No se pudo abrir el currículum.', tipo: 'error' } }));
+      } finally {
+        if (activo) { setCargandoVistaPrevia(false); limpiar(); }
+      }
+    });
+    return () => { activo = false; };
+  }, [cvSolicitado, cargando, error, cvs, setParametros]);
+  const [errorFormulario, setErrorFormulario] = useState("");
   const [cvParaEliminar, setCvParaEliminar] = useState(null);
   const [eliminando, setEliminando] = useState(false);
 
@@ -47,7 +74,7 @@ export default function Cvs() {
   const [cvParaImportar, setCvParaImportar] = useState(null);
   const [cvRecienSubido, setCvRecienSubido] = useState(null);
 
-  const temporizadorNotificacion = useRef(null);
+
 
   const cargarCvs = async () => {
     try {
@@ -80,15 +107,10 @@ export default function Cvs() {
     }));
   };
 
-  useEffect(() => {
-    return () => {
-      if (temporizadorNotificacion.current) {
-        clearTimeout(temporizadorNotificacion.current);
-      }
-    };
-  }, []);
+
 
   const cerrarFormulario = () => {
+    setErrorFormulario("");
     setVista("listado");
     setCvEditando(null);
     setCvEditandoVersion(null);
@@ -120,19 +142,9 @@ export default function Cvs() {
   };
   
   const mostrarNotificacion = (mensaje, tipo = "error") => {
-    if (temporizadorNotificacion.current) {
-      clearTimeout(temporizadorNotificacion.current);
-    }
-
-    setNotificacion({
-      mensaje,
-      tipo,
-    });
-
-    temporizadorNotificacion.current = setTimeout(() => {
-      setNotificacion(null);
-      temporizadorNotificacion.current = null;
-    }, 4000);
+    window.dispatchEvent(new CustomEvent('recursiva:aviso', {
+      detail: { mensaje, tipo: tipo === 'success' ? 'exito' : tipo },
+    }));
   };
 
   const handleEditar = async (cv) => {
@@ -160,7 +172,7 @@ export default function Cvs() {
     e.preventDefault();
 
     if (!nuevoCv.titulo.trim()) {
-      mostrarNotificacion("Ingresá un título para el CV.");
+      setErrorFormulario("Ingresá un título para el CV.");
       return;
     }
 
@@ -176,14 +188,15 @@ export default function Cvs() {
       await cargarCvs();
       cerrarFormulario();
 
-      setMensaje(
+      mostrarNotificacion(
         cvEditando
           ? "El currículum se actualizó correctamente."
-          : "El currículum se creó correctamente."
+          : "El currículum se creó correctamente.",
+        'exito'
       );
     } catch (err) {
       if (err.response?.status === 409) {
-        mostrarNotificacion("Este CV se modifico desde que lo abriste. Tus cambios siguen en el formulario; revisa la version actual antes de intentar guardar otra vez.");
+        mostrarNotificacion("El CV fue modificado desde que comenzaste a editarlo. Tus cambios se conservaron. Revisá la versión actual antes de guardar nuevamente.", "advertencia");
       } else {
         mostrarNotificacion(obtenerMensajeErrorCv(err, "No se pudo guardar el CV."));
       }
@@ -206,12 +219,12 @@ export default function Cvs() {
       await cargarCvs();
 
       setCvParaEliminar(null);
-      setMensaje("El currículum se eliminó correctamente.");
+      mostrarNotificacion("El currículum se eliminó correctamente.", "neutro");
     } catch (err) {
       if (err.response?.status === 409) {
         setCvParaEliminar(null);
         await cargarCvs();
-        mostrarNotificacion("Este CV cambio desde que se cargo el listado. Se actualizaron sus datos; revisalos antes de volver a eliminarlo.");
+        mostrarNotificacion("El CV fue modificado antes de confirmar su eliminación. Revisá la versión actualizada antes de volver a eliminarlo.", "advertencia");
       } else {
         mostrarNotificacion(obtenerMensajeErrorCv(err, "No se pudo eliminar el CV."));
       }
@@ -240,21 +253,21 @@ export default function Cvs() {
     e.preventDefault();
     if (subiendo) return;
     if (!archivoCv || !tituloArchivo.trim()) {
-      mostrarNotificacion("Completá el título y seleccioná un archivo.");
+      setErrorFormulario("Completá el título y seleccioná un archivo.");
       return;
     }
 
     const extension = archivoCv.name.toLowerCase().split(".").pop();
     if (!["pdf", "docx"].includes(extension)) {
-      mostrarNotificacion("Solo podés subir archivos PDF o Word (.docx).");
+      setErrorFormulario("Solo podés subir archivos PDF o Word (.docx).");
       return;
     }
     if (archivoCv.size === 0) {
-      mostrarNotificacion("El archivo está vacío. Seleccioná otro.");
+      setErrorFormulario("El archivo está vacío. Seleccioná otro.");
       return;
     }
     if (archivoCv.size > 5 * 1024 * 1024) {
-      mostrarNotificacion("El archivo no puede superar los 5 MB.");
+      setErrorFormulario("El archivo no puede superar los 5 MB.");
       return;
     }
 
@@ -297,7 +310,7 @@ export default function Cvs() {
       await cargarCvs();
       cerrarFormulario();
 
-      setMensaje("¡Tu CV se generó correctamente con IA!");
+
     } catch (err) {
       const texto = err.response?.status === 422 && typeof err.response?.data?.textoGenerado === "string"
         ? err.response.data.textoGenerado : "";
@@ -368,6 +381,7 @@ export default function Cvs() {
 
       {/* El listado usa todo el ancho (como el resto de las páginas de listado); los formularios, un ancho de lectura. */}
       <div
+        onChangeCapture={() => { if (errorFormulario) setErrorFormulario(""); }}
         className={`mx-auto w-full px-4 pt-4 sm:px-6 ${
           vista === "listado" ? "max-w-[1440px]" : "max-w-4xl"
         }`}
@@ -380,6 +394,7 @@ export default function Cvs() {
           Administrá tus CV y preparalos para tus postulaciones.
         </p>
 
+        {vista !== "listado" && errorFormulario && <p role="alert" className="mb-4 rounded-xl border border-red-200 bg-red-50 p-3 text-sm text-red-700">{errorFormulario}</p>}
         {vista === "listado" && (
           <>
             <div className="flex flex-wrap gap-3 mb-4">
@@ -996,31 +1011,7 @@ export default function Cvs() {
         </div>
       )}
 
-      {notificacion && (
-        <div
-          role="alert"
-          className={`fixed top-6 right-6 z-[60] flex items-start gap-3
-            max-w-md w-[calc(100%-3rem)] rounded-xl border p-4 shadow-xl
-            ${
-              notificacion.tipo === "success"
-                ? "bg-green-50 border-green-200 text-green-800"
-                : "bg-red-50 border-red-200 text-red-800"
-            }`}
-        >
-          <div className="flex-1 text-sm font-medium">
-            {notificacion.mensaje}
-          </div>
 
-          <button
-            type="button"
-            onClick={() => setNotificacion(null)}
-            className="shrink-0 hover:opacity-70 cursor-pointer"
-            aria-label="Cerrar notificación"
-          >
-            <X size={18} />
-          </button>
-        </div>
-      )}
 
       {/* IMPORTAR DATOS DEL CV AL PERFIL */}
       {cvParaImportar && (

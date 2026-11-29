@@ -18,7 +18,7 @@ function errorLegible(error) {
   const dato = error.response.data;
   if (error.response.status === 503) return new Error(dato?.message || dato?.mensaje || dato?.detail || 'El servicio de postulaciones con IA no está disponible en este momento. Volvé a intentarlo.');
   return new Error(dato?.message || dato?.mensaje || dato?.detail || dato?.title ||
-    (error.response.status === 409 ? 'La operación no está disponible o ya fue realizada.' : 'Error de la API (HTTP ' + error.response.status + '). Verifica que el servicio de Postulaciones este ejecutandose y revisa la consola del backend.'));
+    (error.response.status === 409 ? 'La operación no está disponible o ya fue realizada.' : 'Error de la API (HTTP ' + error.response.status + '). Verificá que el servicio de Postulaciones esté ejecutándose y revisá la consola del backend.'));
 }
 
 async function ejecutar(metodo, ruta, datos, config = {}) {

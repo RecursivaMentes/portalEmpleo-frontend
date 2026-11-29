@@ -1,43 +1,45 @@
+import axios from 'axios';
 import { api, interpretarError } from './usuariosService';
 
-// traer lista de notificaciones 
-export const obtenerNotificaciones = async (soloNoLeidas = false) => {
+async function ejecutar(operacion, mensaje) {
   try {
+    return await operacion();
+  } catch (error) {
+    if (axios.isCancel(error) || !axios.isAxiosError(error)) throw error;
+    throw interpretarError(error, mensaje);
+  }
+}
+
+export const obtenerNotificaciones = (soloNoLeidas = false, signal) =>
+  ejecutar(async () => {
     const { data } = await api.get('/api/notificaciones', {
-      params: { soloNoLeidas }, // soloNoLeidas=true o false
+      params: { soloNoLeidas }, signal,
     });
+    if (!Array.isArray(data) || data.some(n => !n ||
+      typeof n.id !== 'string' || typeof n.mensaje !== 'string' ||
+      typeof n.leido !== 'boolean')) {
+      throw new Error('La respuesta de notificaciones no es válida.');
+    }
     return data;
-  } catch (error) {
-    throw interpretarError(error, 'No se pudieron obtener las notificaciones.');
-  }
-};
+  }, 'No se pudieron obtener las notificaciones.');
 
-// cant de no leidas
-export const contarNotificacionesNoLeidas = async () => {
-  try {
-    const { data } = await api.get('/api/notificaciones/no-leidas/count');
-    return data.cantidad; //directamente el número
-  } catch (error) {
-    throw interpretarError(error, 'No se pudo obtener el contador de notificaciones.');
-  }
-};
+export const contarNotificacionesNoLeidas = (signal) =>
+  ejecutar(async () => {
+    const { data } = await api.get('/api/notificaciones/no-leidas/count', { signal });
+    if (!Number.isInteger(data?.cantidad) || data.cantidad < 0) {
+      throw new Error('El contador de notificaciones no es válido.');
+    }
+    return data.cantidad;
+  }, 'No se pudo obtener el contador de notificaciones.');
 
-//marcar como leida
-export const marcarNotificacionComoLeida = async (id) => {
-  try {
-    const { data } = await api.patch(`/api/notificaciones/${id}/leer`);
+export const marcarNotificacionComoLeida = (id, signal) =>
+  ejecutar(async () => {
+    const { data } = await api.patch(`/api/notificaciones/${encodeURIComponent(id)}/leer`, undefined, { signal });
     return data;
-  } catch (error) {
-    throw interpretarError(error, 'No se pudo marcar la notificación como leída.');
-  }
-};
+  }, 'No se pudo marcar la notificación como leída.');
 
-//marcar todas como leídas
-export const marcarTodasComoLeidas = async () => {
-  try {
-    const { data } = await api.patch('/api/notificaciones/leer-todas');
+export const marcarTodasComoLeidas = (signal) =>
+  ejecutar(async () => {
+    const { data } = await api.patch('/api/notificaciones/leer-todas', undefined, { signal });
     return data;
-  } catch (error) {
-    throw interpretarError(error, 'No se pudieron marcar todas como leídas.');
-  }
-};
+  }, 'No se pudieron marcar todas como leídas.');

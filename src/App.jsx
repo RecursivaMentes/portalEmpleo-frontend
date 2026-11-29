@@ -7,6 +7,7 @@ import AvisosGlobales from './components/Avisos';
 import { cerrarSesionUsuario, obtenerUsuarioIdActual,obtenerDatosPersonales } from './services/usuariosService';
 import Notificaciones from './components/Notificaciones';
 import ActividadPostulacionesIA from './components/ActividadPostulacionesIA';
+import { preparaciones } from './services/postulacionesService';
 
 const Empleos = lazy(() => import('./pages/Empleos'));
 const Recomendaciones = lazy(() => import('./pages/Recomendaciones'));
@@ -14,7 +15,7 @@ const IniciarSesion = lazy(() => import('./pages/IniciarSesion'));
 const Registrarse = lazy(() => import('./pages/Registrarse'));
 const Chatbot = lazy(() => import('./pages/Chatbot'));
 const Cvs = lazy(() => import('./pages/Cvs'));
-const FormDatosPersonales = lazy(() => import('./components/FormDatosPersonales'));
+import FormDatosPersonales from './components/FormDatosPersonales';
 const Postulaciones = lazy(() => import('./pages/Postulaciones'));
 const ConfiguracionPostulaciones = lazy(() => import('./pages/ConfiguracionPostulaciones'));
 const PerfilLaboral = lazy(() => import('./pages/PerfilLaboral'));
@@ -57,7 +58,24 @@ function MenuUsuario({ salir }) {
   </div>;
 }
 
-function MenuPostulaciones({ proteger }) {
+function MenuPostulaciones({ proteger, usuarioId }) {
+  const [cantidad, setCantidad] = useState(0);
+  useEffect(() => {
+    if (!usuarioId) return;
+    let activo = true, ocupado = false;
+    const consultar = async () => {
+      if (!activo || ocupado || document.visibilityState === 'hidden') return;
+      ocupado = true;
+      try { const datos = await preparaciones(); if (activo) setCantidad(new Set(datos.filter(x => ['PendienteAprobacion','PendienteAprobacionCv'].includes(x.estado)).map(x => x.id)).size); }
+      catch { /* Conservar la última cantidad confirmada. */ } finally { ocupado = false; }
+    };
+    const inicio = window.setTimeout(consultar, 0);
+    const reloj = window.setInterval(consultar, 30000);
+    window.addEventListener('recursiva:ofertas-actualizadas', consultar);
+    window.addEventListener('focus', consultar);
+    return () => { activo = false; clearTimeout(inicio); clearInterval(reloj); window.removeEventListener('recursiva:ofertas-actualizadas', consultar); window.removeEventListener('focus', consultar); };
+  }, [usuarioId]);
+  const contador = usuarioId && cantidad > 0 ? <span className="ml-1 rounded-full bg-violet-100 px-2 py-0.5 text-xs font-semibold text-violet-700">{cantidad}</span> : null;
   const [abierto, setAbierto] = useState(false);
   const menuRef = useRef(null);
   useEffect(() => {
@@ -70,9 +88,9 @@ function MenuPostulaciones({ proteger }) {
   }, [abierto]);
   const items = [['/postulaciones/pendientes', 'Pendientes'], ['/postulaciones/aprobaciones', 'Requieren tu aprobación'], ['/postulaciones/realizadas', 'Realizadas']];
   return <div ref={menuRef} onMouseEnter={() => setAbierto(true)} onMouseLeave={() => setAbierto(false)} className="relative" >
-    <button type="button" aria-label="Postulaciones" aria-haspopup="menu" aria-expanded={abierto} onClick={() => setAbierto(true)} className={`${enlaceBase} border-transparent text-slate-500 hover:text-primary-700 hover:border-primary-200`}><ClipboardList size={18}/>Postulaciones<ChevronDown size={14}/></button>
+    <button type="button" aria-label="Postulaciones" aria-haspopup="menu" aria-expanded={abierto} onClick={() => setAbierto(true)} className={`${enlaceBase} border-transparent text-slate-500 hover:text-primary-700 hover:border-primary-200`}><ClipboardList size={18}/>Postulaciones{contador}<ChevronDown size={14}/></button>
     {abierto && <div role="menu" className="absolute left-0 top-full z-50 w-60 rounded-xl border border-slate-200 bg-white py-1 shadow-xl">
-      {items.map(([ruta, texto]) => <NavLink key={ruta} role="menuitem" to={ruta} onClick={(e) => { proteger(e, texto); if (!e.defaultPrevented) setAbierto(false); }} className="block px-4 py-2 text-sm text-slate-700 hover:bg-primary-50">{texto}</NavLink>)}
+      {items.map(([ruta, texto]) => <NavLink key={ruta} role="menuitem" to={ruta} onClick={(e) => { proteger(e, texto); if (!e.defaultPrevented) setAbierto(false); }} className="block px-4 py-2 text-sm text-slate-700 hover:bg-primary-50">{texto}{ruta.endsWith("/aprobaciones") && contador}</NavLink>)}
     </div>}
   </div>;
 }
@@ -144,10 +162,10 @@ export default function App() {
         <header className="bg-white border-b border-slate-200 sticky top-0 z-40"><nav className="max-w-6xl mx-auto px-5 flex flex-wrap items-center gap-2">
           <NavLink to="/empleos" className={claseEnlace}><Briefcase size={18} className="text-slate-400"/>Buscar empleos</NavLink>
           <NavLink to="/recomendaciones" onClick={(e) => navegarProtegido(e, 'Mis recomendaciones')} className={claseEnlace}><Sparkles size={18} className="text-slate-400"/>Mis recomendaciones</NavLink>
-          <MenuPostulaciones proteger={navegarProtegido}/>
+          <MenuPostulaciones key={usuarioId || "anonimo"} usuarioId={usuarioId} proteger={navegarProtegido}/>
           <NavLink to="/cvs" onClick={(e) => navegarProtegido(e, 'Mis CV')} className={claseEnlace}><FileText size={18}/>Mis CV</NavLink>
           {usuarioId
-            ? <div className="ml-auto flex items-center gap-1">{import.meta.env.VITE_NOTIFICACIONES_HABILITADAS === 'true' && <Notificaciones/>}<MenuUsuario salir={salir}/></div>
+            ? <div className="ml-auto flex items-center gap-1"><Notificaciones key={usuarioId}/><MenuUsuario salir={salir}/></div>
             : <button type="button" onClick={() => pedirLogin()} className={`${enlaceBase} ml-auto border-transparent text-slate-600 hover:text-primary-700`}><LogIn size={19}/>Iniciar sesión</button>}
         </nav></header>
         {usuarioId && <ActividadPostulacionesIA key={usuarioId}/>}

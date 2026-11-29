@@ -58,7 +58,7 @@ function OfertasDescartadas() {
     try {
       await restaurarOferta(id);
       setIds((actual) => actual.filter((x) => x !== id));
-      avisar('La oferta vuelve a estar disponible para el agente.');
+      avisar('La oferta vuelve a interesarte.', 'info');
     } catch (err) { avisar(err.message, 'error'); }
     finally { setOcupada(null); }
   }
@@ -114,14 +114,14 @@ function Revision({ preparacion, refrescar }) {
     return () => { activo = false; };
   }, [preparacion.id]);
   const id = actual.id;
-  async function operar(accion, mensaje, confirmar = false) {
-    if (confirmar) { setConfirmacion({ accion, mensaje }); return; }
+  async function operar(accion, mensaje, confirmar = false, tipoAviso = 'exito') {
+    if (confirmar) { setConfirmacion({ accion, mensaje, tipoAviso }); return; }
     setOcupado(true); setError('');
     try {
       const resultado = await accion();
       if (resultado?.id === id) { setActual(resultado); setCvId(resultado.cvId || ''); setTexto(resultado.textoPresentacion || ''); }
       setComparacion(null);
-      if (mensaje) avisar(mensaje);
+      if (mensaje) avisar(mensaje, tipoAviso);
       await refrescar(true);
     } catch (err) { setError(err.message); avisar(err.message, 'error'); }
     finally { setOcupado(false); }
@@ -143,7 +143,7 @@ function Revision({ preparacion, refrescar }) {
   const cambios = !!actual.cambiosPendientes;
   const version = actual.versionEdicion;
   return <div className="space-y-5">
-    <ConfirmacionAccion abierto={!!confirmacion} titulo="Confirmar operación" mensaje="¿Querés continuar con esta operación sobre la preparación?" confirmar="Confirmar" ocupado={ocupado} onConfirmar={() => { const pendiente = confirmacion; setConfirmacion(null); if (pendiente) operar(pendiente.accion, pendiente.mensaje); }} onCancelar={() => setConfirmacion(null)}/>
+    <ConfirmacionAccion abierto={!!confirmacion} titulo="Confirmar operación" mensaje="¿Querés continuar con esta operación sobre la preparación?" confirmar="Confirmar" ocupado={ocupado} onConfirmar={() => { const pendiente = confirmacion; setConfirmacion(null); if (pendiente) operar(pendiente.accion, pendiente.mensaje, false, pendiente.tipoAviso); }} onCancelar={() => setConfirmacion(null)}/>
     <div><p className="text-sm font-semibold text-primary-700">{descripcionEstado(actual.estado)}</p><p className="mt-1 text-sm text-slate-500">Oferta: {actual.empleoId} · Versión de revisión: {version}</p></div>
     {error && <p role="alert" className="rounded-xl border border-red-200 bg-red-50 p-3 text-sm text-red-700">{error}</p>}
     {requiereCv && <div className="space-y-3 rounded-xl border border-amber-200 bg-amber-50 p-4"><h3 className="font-semibold text-slate-900">La IA propuso cambios al CV</h3><p className="text-sm text-slate-700">Revisá la comparación antes de aprobarlos. Aprobar el CV no envía la postulación.</p>
@@ -153,9 +153,9 @@ function Revision({ preparacion, refrescar }) {
     </div>}
     {editable && <div className="space-y-4"><div><label htmlFor={`cv-${id}`} className="mb-1 block text-sm font-semibold">CV de la postulación</label><select id={`cv-${id}`} disabled={ocupado || cambios} value={cvId} onChange={(e) => setCvId(e.target.value)} className="w-full rounded-xl border border-slate-200 p-3 text-sm"><option value="">Seleccioná un CV</option>{cvs.map((cv) => <option key={cv.id} value={cv.id}>{cv.titulo}{cv.esPrincipal ? ' (Principal)' : ''}</option>)}</select>{cvId && <button onClick={verCv} className="mt-2 text-sm text-primary-700 underline cursor-pointer">Ver CV</button>}</div>
       <div><label htmlFor={`texto-${id}`} className="mb-1 block text-sm font-semibold">Texto de presentación</label><textarea id={`texto-${id}`} disabled={ocupado || cambios} rows={5} maxLength={4000} value={texto} onChange={(e) => setTexto(e.target.value)} className="w-full rounded-xl border border-slate-200 p-3 text-sm"/></div>
-      {cambios ? <div className="flex flex-wrap gap-2"><p className="w-full text-sm text-amber-800">Hay cambios propuestos que todavía no se aplicaron.</p><button disabled={ocupado} onClick={() => operar(() => aceptarCambios(id, version), 'Cambios aceptados.')} className={primario}>Aceptar cambios</button><button disabled={ocupado} onClick={() => operar(() => descartarCambios(id, version), 'Cambios descartados.')} className={btn}>Descartar cambios</button></div> : <button disabled={ocupado || (!cvId && !texto.trim()) || (cvId === (actual.cvId || '') && texto === (actual.textoPresentacion || ''))} onClick={() => operar(() => proponerCambios(id, { cvId: cvId || null, textoPresentacion: texto }), 'Cambios propuestos para revisión.')} className={btn}>Revisar cambios manuales</button>}
+      {cambios ? <div className="flex flex-wrap gap-2"><p className="w-full text-sm text-amber-800">Hay cambios propuestos que todavía no se aplicaron.</p><button disabled={ocupado} onClick={() => operar(() => aceptarCambios(id, version), 'Cambios aceptados.')} className={primario}>Aceptar cambios</button><button disabled={ocupado} onClick={() => operar(() => descartarCambios(id, version), 'Cambios descartados.', false, 'neutro')} className={btn}>Descartar cambios</button></div> : <button disabled={ocupado || (!cvId && !texto.trim()) || (cvId === (actual.cvId || '') && texto === (actual.textoPresentacion || ''))} onClick={() => operar(() => proponerCambios(id, { cvId: cvId || null, textoPresentacion: texto }), 'Cambios propuestos para revisión.', false, 'info')} className={btn}>Revisar cambios manuales</button>}
     </div>}
-    {(editable || requiereCv) && <div><label htmlFor={`instrucciones-${id}`} className="mb-1 block text-sm font-semibold">Pedir cambios a la IA</label><textarea id={`instrucciones-${id}`} maxLength={1000} rows={3} value={instrucciones} onChange={(e) => setInstrucciones(e.target.value)} disabled={ocupado || cambios} placeholder="Indicá qué querés modificar..." className="w-full rounded-xl border border-slate-200 p-3 text-sm"/><button disabled={ocupado || cambios || !instrucciones.trim()} onClick={() => operar(() => modificarConIA(id, version, instrucciones.trim()), 'Se solicitaron los cambios a la IA.')} className={`${btn} borde-ia mt-2`}>Solicitar cambios con IA</button></div>}
+    {(editable || requiereCv) && <div><label htmlFor={`instrucciones-${id}`} className="mb-1 block text-sm font-semibold">Pedir cambios a la IA</label><textarea id={`instrucciones-${id}`} maxLength={1000} rows={3} value={instrucciones} onChange={(e) => setInstrucciones(e.target.value)} disabled={ocupado || cambios} placeholder="Indicá qué querés modificar..." className="w-full rounded-xl border border-slate-200 p-3 text-sm"/><button disabled={ocupado || cambios || !instrucciones.trim()} onClick={() => operar(() => modificarConIA(id, version, instrucciones.trim()), 'Se solicitaron los cambios a la IA.', false, 'ia')} className={`${btn} borde-ia mt-2`}>Solicitar cambios con IA</button></div>}
     {editable && <button disabled={ocupado || cambios || !actual.cvId} onClick={() => operar(() => enviarPreparacion(id, version), 'Postulación enviada correctamente.', true)} className={primario}>Aprobar y enviar postulación</button>}
     {['Preparando', 'EnModificacion', 'PendienteAprobacion', 'PendienteAprobacionCv'].includes(actual.estado) && <CancelarPreparacion preparacion={actual} disabled={ocupado} className={`${btn} ml-2`} onCancelada={async (resultado) => { if (resultado) setActual(resultado); await refrescar(true); }}/>}
     {ocupado && <p role="status" className="flex items-center gap-2 text-sm text-primary-700"><LoaderCircle size={15} className="animate-spin"/>Procesando...</p>}
@@ -339,6 +339,12 @@ export default function Postulaciones() {
   const [pendienteQuitar, setPendienteQuitar] = useState(null);
   const [detalle, setDetalle] = useState(null);
   const [guardandoOrden, setGuardandoOrden] = useState(false);
+  const [ordenGuardado, setOrdenGuardado] = useState(false);
+  useEffect(() => {
+    if (!ordenGuardado) return;
+    const timer = window.setTimeout(() => setOrdenGuardado(false), 3000);
+    return () => window.clearTimeout(timer);
+  }, [ordenGuardado]);
   const cargar = useCallback(async (silenciosa = false) => {
     consultaRef.current.controlador?.abort();
     const controlador = new AbortController();
@@ -383,9 +389,9 @@ export default function Postulaciones() {
     try {
       const lista = await pendientes();
       const oferta = Array.isArray(lista) ? lista.find((x) => x.empleoId === id) : null;
-      if (!oferta) { avisar('La oferta ya no está en pendientes.', 'error'); await cargar(true); return; }
+      if (!oferta) { await cargar(true); avisar('La oferta ya no está en tus pendientes. El listado se actualizó.', 'advertencia'); return; }
       if (oferta.preparacionId && oferta.estadoPreparacion) {
-        avisar('La IA está trabajando en esta oferta o tiene una propuesta pendiente de revisión. Cancelá la preparación antes de quitarla.', 'error');
+        avisar('La IA está trabajando en esta oferta o tiene una propuesta pendiente de revisión. Cancelá la preparación antes de quitarla.', 'advertencia');
         await cargar(true);
         return;
       }
@@ -396,7 +402,7 @@ export default function Postulaciones() {
   async function confirmarQuitar(id) {
     setPendienteQuitar(null);
     setQuitando(id);
-    try { await quitarPendiente(id); avisar('Oferta eliminada de pendientes.'); }
+    try { await quitarPendiente(id); avisar('Oferta eliminada de pendientes.', 'neutro'); }
     catch (err) { avisar(err.message, 'error'); }
     finally { setQuitando(null); }
   }
@@ -424,12 +430,12 @@ export default function Postulaciones() {
     const anterior = ids.indexOf(id);
     if (anterior < 0 || destino < 0 || destino >= ids.length || anterior === destino) return;
     ids.splice(anterior, 1); ids.splice(destino, 0, id);
-    setGuardandoOrden(true);
+    setOrdenGuardado(false); setGuardandoOrden(true);
     try {
       await guardarOrdenManual(ids);
       await cargar(true);
       setPaginas((actual) => ({ ...actual, pendientes: Math.floor(destino / porPagina) + 1 }));
-      avisar('Orden manual guardado.');
+      setOrdenGuardado(true);
     } catch (err) { avisar(err.message, 'error'); await cargar(true); }
     finally { setGuardandoOrden(false); }
   }
@@ -443,10 +449,10 @@ export default function Postulaciones() {
     <div className="mx-auto w-full max-w-[1440px] px-4 pt-4 sm:px-6">
       {pestaña === 'pendientes' && <><ConfiguracionAgenteCompacta alGuardar={cargar}/><OfertasDescartadas/></>}
       <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
-        <div><h2 className="text-xl font-bold tracking-tight text-slate-900">{titulos[pestaña]}</h2><p className="mt-1 text-xs text-slate-500">{cargando ? 'Consultando postulaciones...' : error ? 'No se pudo consultar el listado.' : `${filtradas.length} ${filtradas.length === 1 ? 'oferta' : 'ofertas'}`}</p></div>
+        <div><h2 className="text-xl font-bold tracking-tight text-slate-900">{titulos[pestaña]}{pestaña === "aprobaciones" && !cargando && !error && filtradas.length > 0 && <span className="ml-2 rounded-full bg-violet-100 px-2 py-0.5 text-sm text-violet-700">{filtradas.length}</span>}</h2><p className="mt-1 text-xs text-slate-500">{cargando ? 'Consultando postulaciones...' : error ? 'No se pudo consultar el listado.' : `${filtradas.length} ${filtradas.length === 1 ? 'oferta' : 'ofertas'}`}</p></div>
         <button type="button" onClick={cargar} className={`${btn} flex items-center gap-2`} disabled={cargando}><RefreshCw size={16} className={cargando ? 'animate-spin' : ''}/>Actualizar</button>
       </div>
-      {manual && <p className="mb-3 rounded-xl border border-sky-200 bg-sky-50 px-3 py-2 text-xs text-sky-800">Orden definido por vos. Arrastrá el control de una tarjeta sobre otra o elegí su posición para moverla entre páginas. El agente sigue este orden; el puntaje de prioridad no cambia. {guardandoOrden && 'Guardando...'}</p>}
+      {manual && <p className="mb-3 rounded-xl border border-sky-200 bg-sky-50 px-3 py-2 text-xs text-sky-800">Orden definido por vos. Arrastrá el control de una tarjeta sobre otra o elegí su posición para moverla entre páginas. El agente sigue este orden; el puntaje de prioridad no cambia. <span role="status">{guardandoOrden ? 'Guardando...' : ordenGuardado ? 'Orden guardado.' : ''}</span></p>}
       {cargando ? <EsqueletoTarjetas/> : error ? <ErrorConsulta mensaje={error} recargar={cargar}/> : visibles.length === 0 ? <div className={`${tarjeta} text-center text-slate-600`}>No hay elementos en esta sección. <Link to="/empleos" className="font-semibold text-primary-700 underline">Buscar empleos</Link></div> : <div className={grillaPostulaciones}>
         {visibles.map((item, indice) => {
           const tarjetaActual = <TarjetaPostulacion key={item.id || item.empleoId} item={item} seccion={pestaña} quitando={quitando} onOferta={setDetalle} onQuitar={quitar} onRevisar={(id) => setSeleccion({ id, seccion: pestaña })}/>;
@@ -468,6 +474,7 @@ export default function Postulaciones() {
         </nav>
       )}
       <ConfirmacionAccion abierto={!!pendienteQuitar} titulo="Quitar de pendientes" mensaje="¿Querés quitar esta oferta de tus pendientes? El agente todavía podrá seleccionarla desde recomendaciones si alcanza la compatibilidad mínima. Para excluirla, usá «No me interesa»." confirmar="Quitar oferta" peligro ocupado={!!quitando} onConfirmar={() => confirmarQuitar(pendienteQuitar)} onCancelar={() => setPendienteQuitar(null)}/>
+      {idSolicitado && !cargando && !error && ['aprobaciones', 'realizadas'].includes(pestaña) && !filtradas.some(item => item.id === idSolicitado) && <div role="status" className="mx-auto mb-4 max-w-4xl rounded-xl border border-sky-200 bg-sky-50 p-3 text-sm text-sky-800">El elemento ya no está disponible en esta sección. Puede haber cambiado de estado. <button type="button" className="ml-2 font-semibold underline cursor-pointer" onClick={() => setParametros(actual => { const siguiente = new URLSearchParams(actual); siguiente.delete('preparacion'); siguiente.delete('postulacion'); return siguiente; }, { replace: true })}>Cerrar aviso</button></div>}
       {detalle && <DetalleOferta empleo={detalle} mostrarAcciones={pestaña === 'pendientes'} onCerrar={() => setDetalle(null)}/>}
       {seleccionado && <VentanaPostulacion key={seleccionado.id} item={seleccionado} seccion={pestaña} onCerrar={() => setSeleccion(null)} refrescar={cargar} descargar={descargar}/>}
 </div>

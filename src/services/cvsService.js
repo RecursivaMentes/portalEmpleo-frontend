@@ -24,7 +24,7 @@ export const crearCv = async (datos) => {
 
 export const actualizarCv = async (id, datos) => {
   if (!Number.isSafeInteger(datos?.version) || datos.version < 1) {
-    throw new Error("No se pudo identificar la version del CV. Recarga el CV antes de guardar.");
+    throw new Error("No se pudo identificar la versión del CV. Recargá el CV antes de guardar.");
   }
   const respuesta = await axios.put(`${API_CVS}/${id}`, datos, {
     ...config,
@@ -35,7 +35,7 @@ export const actualizarCv = async (id, datos) => {
 
 export const eliminarCv = async (id, version) => {
   if (!Number.isSafeInteger(version) || version < 1) {
-    throw new Error("No se pudo identificar la version del CV. Actualiza el listado antes de eliminar.");
+    throw new Error("No se pudo identificar la versión del CV. Actualizá el listado antes de eliminar.");
   }
   await axios.delete(`${API_CVS}/${id}`, {
     ...config,
@@ -55,7 +55,7 @@ export const subirCv = async (archivo, titulo, esPrincipal = false) => {
 
 export const actualizarArchivoCv = async (id, archivo, version) => {
   if (!Number.isSafeInteger(version) || version < 1) {
-    throw new Error("No se pudo identificar la version del CV. Actualiza el CV antes de reemplazar el archivo.");
+    throw new Error("No se pudo identificar la versión del CV. Actualizá el CV antes de reemplazar el archivo.");
   }
   const formulario = new FormData();
   formulario.append("archivo", archivo);

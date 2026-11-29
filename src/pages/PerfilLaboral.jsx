@@ -121,6 +121,7 @@ export default function PerfilLaboral() {
   const [error, setError] = useState('');
   const [errores, setErrores] = useState({});
   const [recarga, setRecarga] = useState(0);
+  const [perfilExternoModificado, setPerfilExternoModificado] = useState(false);
   const [abiertas, setAbiertas] = useState({ resumen: true, experiencias: true, formacion: false, habilidades: false, idiomas: false });
   const modificado = useMemo(() => original !== null && JSON.stringify(datos) !== JSON.stringify(original), [datos, original]);
 
@@ -128,9 +129,10 @@ export default function PerfilLaboral() {
   const modificadoRef = useRef(false);
   useEffect(() => { modificadoRef.current = modificado; }, [modificado]);
   useEffect(() => {
-    const alResponderChat = () => {
+    const alResponderChat = (evento) => {
+      if (evento.detail?.perfilLaboralModificado !== true) return;
       if (modificadoRef.current) {
-        window.dispatchEvent(new CustomEvent('recursiva:aviso', { detail: { mensaje: 'El chatbot actualizó tu perfil. Guardá o descartá tus cambios para ver los datos nuevos.' } }));
+        setPerfilExternoModificado(true);
         return;
       }
       setRecarga((n) => n + 1);
@@ -145,7 +147,7 @@ export default function PerfilLaboral() {
     obtenerPerfilLaboral().then((perfil) => {
       if (!activo) return;
       const normalizado = normalizar(perfil);
-      setDatos(normalizado); setOriginal(normalizado);
+      setDatos(normalizado); setOriginal(normalizado); setPerfilExternoModificado(false);
     }).catch((err) => { if (activo) setError(err.message); }).finally(() => { if (activo) setCargando(false); });
     return () => { activo = false; };
   }, [recarga]);
@@ -177,7 +179,10 @@ export default function PerfilLaboral() {
     const pendiente = confirmacion;
     setConfirmacion(null);
     if (!pendiente) return;
-    if (pendiente.tipo === 'descartar') { setDatos(structuredClone(original)); setErrores({}); setError(''); }
+    if (pendiente.tipo === 'descartar') {
+      setDatos(structuredClone(original)); setErrores({}); setError('');
+      if (perfilExternoModificado) setRecarga((n) => n + 1);
+    }
     if (pendiente.tipo === 'experiencias') setDatos((d) => ({ ...d, sinExperiencia: true, experiencias: [] }));
     if (pendiente.tipo === 'navegar') {
       // Evita el aviso nativo en una navegacion interna sin perder la proteccion de recarga.
@@ -193,11 +198,15 @@ export default function PerfilLaboral() {
   function agregar(lista, plantilla) { setDatos((d) => ({ ...d, [lista]: [...d[lista], plantilla()] })); setErrores({}); }
   function quitar(lista, indice) { setDatos((d) => ({ ...d, [lista]: d[lista].filter((_, i) => i !== indice) })); setErrores({}); }
   function alternar(nombre) { setAbiertas((actual) => ({ ...actual, [nombre]: !actual[nombre] })); }
-  function descartar() { if (modificado) { setConfirmacion({ tipo: 'descartar' }); return; } setDatos(structuredClone(original)); setErrores({}); setError(''); }
+  function descartar() {
+    if (modificado) { setConfirmacion({ tipo: 'descartar' }); return; }
+    setDatos(structuredClone(original)); setErrores({}); setError('');
+    if (perfilExternoModificado) setRecarga((n) => n + 1);
+  }
   async function guardar(e) {
     e.preventDefault();
     if (guardando || cargando) return;
-    if (!modificado) { setError('No hay cambios nuevos para guardar.'); return; }
+    if (!modificado) return;
     const encontrados = validar(datos);
     setErrores(encontrados); setError('');
     if (Object.keys(encontrados).length) {
@@ -210,8 +219,8 @@ export default function PerfilLaboral() {
     try {
       const resultado = await guardarPerfilLaboral(preparar(datos));
       const actualizado = normalizar(resultado);
-      setDatos(actualizado); setOriginal(actualizado); setErrores({});
-      window.dispatchEvent(new CustomEvent('recursiva:aviso', { detail: { mensaje: 'Perfil laboral guardado correctamente.' } }));
+      setDatos(actualizado); setOriginal(actualizado); setErrores({}); setPerfilExternoModificado(false);
+      window.dispatchEvent(new CustomEvent('recursiva:aviso', { detail: { mensaje: 'Perfil laboral guardado correctamente.', tipo: 'exito' } }));
     } catch (err) { setError(err.message); }
     finally { setGuardando(false); }
   }
@@ -223,6 +232,7 @@ export default function PerfilLaboral() {
     <div className="mx-auto max-w-4xl space-y-5 px-5 pt-8">
       {cargando ? <div aria-label="Cargando perfil laboral" className="space-y-4 animate-pulse">{[1, 2, 3, 4, 5].map((n) => <div key={n} className="h-20 rounded-2xl border border-slate-200 bg-white p-5"><div className="h-5 w-48 rounded-lg bg-slate-200" /></div>)}</div> : <>
         {vacioError}
+        {perfilExternoModificado && <div role="alert" className="rounded-xl border border-amber-300 bg-amber-50 p-4 text-sm text-amber-900">El chatbot actualizó tu perfil mientras tenías cambios sin guardar. Tus cambios se conservaron. Si guardás, podrías sobrescribir los datos nuevos; descartá tus cambios si querés cargar la versión actualizada.</div>}
         {original && <form noValidate onSubmit={guardar} className="space-y-4">
           <Seccion titulo="Resumen profesional" cantidad="Opcional" abierta={abiertas.resumen} alAlternar={() => alternar('resumen')}><Area titulo="Sobre vos" valor={datos.resumen} onChange={(v) => cambiar('resumen', v)} placeholder="Contá brevemente tu experiencia y objetivos." /></Seccion>
           <Seccion titulo="Experiencia laboral" cantidad={datos.experiencias.length} abierta={abiertas.experiencias} alAlternar={() => alternar('experiencias')}>
@@ -257,7 +267,7 @@ export default function PerfilLaboral() {
             <div className="space-y-3">{datos.idiomas.map((i, n) => <div key={n} className="flex flex-col gap-3 rounded-xl border border-slate-200 bg-slate-50 p-4 sm:flex-row sm:items-end"><div className="flex-1"><Texto titulo="Idioma" valor={i.idioma} onChange={(v) => cambiarLista('idiomas', n, 'idioma', v)} maxLength={100} error={errorDe(`idiomas.${n}.idioma`)} required /></div><div className="sm:w-44"><Seleccion titulo="Nivel" valor={i.nivel} onChange={(v) => cambiarLista('idiomas', n, 'nivel', v)} opciones={nivelesIdioma} error={errorDe(`idiomas.${n}.nivel`)} required /></div><button type="button" aria-label={`Eliminar idioma ${n + 1}`} className={`${botonSecundario} text-red-700`} onClick={() => quitar('idiomas', n)}><Trash2 size={18}/></button></div>)}
             <button type="button" className={botonSecundario} onClick={() => agregar('idiomas', nuevoIdioma)}><Plus size={17}/>Agregar idioma</button></div>
           </Seccion>
-          <div className="space-y-3">{error && <p role="alert" className="rounded-xl border border-red-200 bg-red-50 p-3 text-sm text-red-700">{error}</p>}<div className="flex flex-wrap items-center justify-end gap-3 pt-3"><button type="button" disabled={!modificado || guardando} onClick={descartar} className={botonSecundario}><RotateCcw size={17}/>Descartar cambios</button><button type="submit" disabled={guardando || cargando} className={botonPrincipal}>{guardando ? <LoaderCircle size={18} className="animate-spin" /> : <Save size={18}/>} {guardando ? 'Guardando...' : 'Guardar cambios'}</button></div></div>
+          <div className="space-y-3">{error && <p role="alert" className="rounded-xl border border-red-200 bg-red-50 p-3 text-sm text-red-700">{error}</p>}<div className="flex flex-wrap items-center justify-end gap-3 pt-3"><button type="button" disabled={(!modificado && !perfilExternoModificado) || guardando} onClick={descartar} className={botonSecundario}><RotateCcw size={17}/>Descartar cambios</button><button type="submit" disabled={!modificado || guardando || cargando} className={botonPrincipal}>{guardando ? <LoaderCircle size={18} className="animate-spin" /> : <Save size={18}/>} {guardando ? 'Guardando...' : 'Guardar cambios'}</button></div></div>
         </form>}
       </>}
     </div>

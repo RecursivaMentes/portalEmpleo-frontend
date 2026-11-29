@@ -44,10 +44,10 @@ export function AccionesSeguimiento({ item, onActualizar }) {
     try {
       if (actual === 'retirar') {
         await retirarPostulacion(item.id);
-        avisar('Postulación retirada. Su historial permanece disponible.');
+        avisar('Postulación retirada. Su historial permanece disponible.', 'neutro');
       } else {
         await eliminarPostulacionHistorial(item.id);
-        avisar('Postulación eliminada del historial personal.');
+        avisar('Postulación eliminada del historial personal.', 'neutro');
       }
       await onActualizar(true);
     } catch (error) {

@@ -10,7 +10,7 @@ const modos = [
   ['Asistida', 'Asistida', 'El agente busca ofertas y prepara las propuestas. Vos revisás y autorizás cada envío.', 'border-amber-200 bg-amber-50 text-amber-900', 'border-amber-500 ring-amber-200'],
   ['Automatica', 'Automática', 'El agente selecciona y envía postulaciones respetando tus límites. Si necesita cambiar tu CV, primero pide tu aprobación.', 'border-emerald-200 bg-emerald-50 text-emerald-900', 'border-emerald-600 ring-emerald-200'],
 ];
-const ordenes = [['Prioridad', 'Prioridad calculada'], ['Compatibilidad', 'Compatibilidad'], ['FechaCierre', 'Fecha de cierre'], ['Antiguos', 'Más antiguas'], ['Recientes', 'Más recientes'], ['Manual', 'Orden manual (elegido por vos)']];
+const ordenes = [['Prioridad', 'Prioridad'], ['Compatibilidad', 'Compatibilidad'], ['FechaCierre', 'Fecha de cierre'], ['Antiguos', 'Más antiguas'], ['Recientes', 'Más recientes'], ['Manual', 'Orden manual']];
 const campo = 'mt-1.5 w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm focus:border-primary-500 focus:outline-none focus:ring-2 focus:ring-primary-100';
 const errorApi = (err) => err.response?.data?.message || err.response?.data?.mensaje || 'No se pudo completar la operación. Revisá la conexión con las APIs.';
 
@@ -73,7 +73,7 @@ export default function ConfiguracionAgenteCompacta({ alGuardar }) {
         const { data } = await axios.put(url, datos, { withCredentials: true });
       notificarCambioOfertas('configuracion-agente');
       setDatos(data); setOriginal(JSON.stringify(data));
-      window.dispatchEvent(new CustomEvent('recursiva:aviso', { detail: { mensaje: 'Configuración de postulaciones guardada.' } }));
+      window.dispatchEvent(new CustomEvent('recursiva:aviso', { detail: { mensaje: 'Configuración de postulaciones guardada.', tipo: 'exito' } }));
       await alGuardar?.();
     } catch (err) { setError(errorApi(err)); }
     finally { setGuardando(false); }

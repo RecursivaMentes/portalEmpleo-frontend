@@ -23,6 +23,7 @@ const estados = {
   Fallida: 'No se pudo completar la preparación',
   Cancelada: 'Preparación cancelada',
 };
+const etiquetasEvaluacion = { Evaluando: 'Buscando ofertas', Candidatos: 'Evaluando ofertas', SinCandidatos: 'Sin ofertas elegibles', CupoAgotado: 'Límite diario alcanzado', Desactivado: 'Agente desactivado', PerfilIncompleto: 'Perfil laboral incompleto', ConfiguracionInvalida: 'Configuración inválida', Error: 'Error de evaluación', ErrorPreparacion: 'Error de preparación', Ocupado: 'Agente ocupado' };
 const requiereAprobacion = (p) => ['PendienteAprobacion', 'PendienteAprobacionCv'].includes(p?.estado);
 const firma = (p) => p ? `${p.id}:${p.estado}:${p.versionEdicion}` : '';
 
@@ -134,9 +135,9 @@ export default function ActividadPostulacionesIA() {
   const enCurso = !!estadosEnCurso[activa?.estado];
   const sinOfertaActual = ['SinCandidatos', 'CupoAgotado', 'Desactivado', 'PerfilIncompleto', 'ConfiguracionInvalida', 'Error', 'ErrorPreparacion', 'Evaluando', 'Candidatos', 'Ocupado'].includes(consulta?.evaluacion?.estado);
   const resultadoActual = objetivo ? (ultima?.id === objetivo ? ultima : detalle?.id === objetivo ? detalle : null) : ultima;
-  const seguimiento = activa || (sinOfertaActual || ['Cancelada', 'Fallida'].includes(resultadoActual?.estado) ? null : resultadoActual);
-  const nombre = seguimiento?.id === activa?.id ? consulta?.oferta?.titulo : seguimiento?.id === ultima?.id ? ultima?.titulo : null;
-  const estadoVisible = error ? 'Estado sin confirmar' : !consulta ? 'Consultando actividad…' : enCurso ? estadosEnCurso[activa.estado] : seguimiento ? estados[seguimiento.estado] || 'Agente disponible' : sinOfertaActual ? (consulta.evaluacion?.estado === 'SinCandidatos' ? 'Sin ofertas elegibles' : 'Agente en espera') : ultima?.estado === 'Cancelada' ? 'Preparación cancelada' : ultima?.estado === 'Fallida' ? 'Preparación fallida' : 'Agente disponible';
+  const seguimiento = objetivo ? resultadoActual : activa || (sinOfertaActual || ['Cancelada', 'Fallida'].includes(resultadoActual?.estado) ? null : resultadoActual);
+  const nombre = seguimiento?.id === activa?.id ? consulta?.oferta?.titulo : seguimiento?.id === ultima?.id ? ultima?.titulo : seguimiento?.titulo || (seguimiento?.empleoId ? 'Ver oferta relacionada' : null);
+  const estadoVisible = error ? 'Estado sin confirmar' : !consulta ? 'Consultando actividad…' : enCurso ? estadosEnCurso[activa.estado] : seguimiento ? estados[seguimiento.estado] || 'Agente disponible' : sinOfertaActual ? (etiquetasEvaluacion[consulta.evaluacion?.estado] || 'Agente en espera') : ultima?.estado === 'Cancelada' ? 'Preparación cancelada' : ultima?.estado === 'Fallida' ? 'Preparación fallida' : 'Agente disponible';
   const motivo = error ? 'No se pudo consultar el estado. Se reintentará automáticamente.'
     : !consulta ? 'Consultando el servicio.'
     : consulta.integracionHabilitada === false ? 'La integración con Chatbot está deshabilitada.'
@@ -161,7 +162,7 @@ export default function ActividadPostulacionesIA() {
     : cupoCompleto && !enCurso ? { cabecera: 'from-yellow-800 via-amber-800 to-yellow-700', panel: 'border-yellow-200 bg-yellow-50 text-yellow-900', punto: 'bg-yellow-200', anillo: 'ring-yellow-200/80' }
     : cancelacionVisible ? { cabecera: 'from-slate-800 via-orange-800 to-amber-800', panel: 'border-orange-200 bg-orange-50 text-orange-900', punto: 'bg-orange-300', anillo: 'ring-orange-200/80' }
     : enCurso ? { cabecera: 'from-sky-700 via-indigo-700 to-fuchsia-700', panel: 'border-violet-200 bg-violet-50 text-violet-900', punto: 'bg-cyan-300', anillo: 'ring-indigo-200/80' }
-    : requiereAprobacion(seguimiento) ? { cabecera: 'from-amber-700 via-orange-700 to-rose-700', panel: 'border-amber-200 bg-amber-50 text-amber-900', punto: 'bg-amber-200', anillo: 'ring-amber-200/80' }
+    : requiereAprobacion(seguimiento) ? { cabecera: 'from-violet-700 via-purple-700 to-indigo-700', panel: 'border-violet-200 bg-violet-50 text-violet-900', punto: 'bg-violet-200', anillo: 'ring-violet-200/80' }
     : seguimiento?.estado === 'Enviada' ? { cabecera: 'from-emerald-800 via-teal-700 to-cyan-700', panel: 'border-emerald-200 bg-emerald-50 text-emerald-900', punto: 'bg-emerald-200', anillo: 'ring-emerald-200/80' }
     : !consulta ? { cabecera: 'from-sky-700 via-indigo-700 to-teal-700', panel: 'border-sky-200 bg-sky-50 text-sky-900', punto: 'bg-sky-200', anillo: 'ring-sky-200/80' }
     : !habilitado ? { cabecera: 'from-slate-700 via-slate-600 to-zinc-700', panel: 'border-slate-200 bg-slate-100 text-slate-800', punto: 'bg-slate-300', anillo: 'ring-slate-200/80' }
@@ -171,7 +172,7 @@ export default function ActividadPostulacionesIA() {
   // No enlazar un resultado de una ejecucion anterior mientras hay otra en curso.
   const destino = !error && !activa && !enCurso ? enlace(seguimiento) : null;
   const estadoBreve = error ? 'Sin conexión' : !consulta ? 'Consultando…' : enCurso ? 'Trabajando…'
-    : sinOfertaActual ? (consulta.evaluacion?.estado === 'SinCandidatos' ? 'Sin ofertas elegibles' : consulta.evaluacion?.estado === 'CupoAgotado' ? 'Cupo agotado' : 'Agente en espera') : requiereAprobacion(seguimiento) ? 'Requiere aprobación' : seguimiento?.estado === 'Enviada' ? 'Postulación enviada'
+    : sinOfertaActual ? (etiquetasEvaluacion[consulta.evaluacion?.estado] || 'Agente en espera') : requiereAprobacion(seguimiento) ? 'Requiere aprobación' : seguimiento?.estado === 'Enviada' ? 'Postulación enviada'
     : ultima?.estado === 'Cancelada' ? 'Preparación cancelada' : ultima?.estado === 'Fallida' ? 'Preparación fallida' : consulta.modo === 'Desactivada' ? 'Agente desactivado' : ['Error', 'ErrorPreparacion'].includes(consulta.evaluacion?.estado) ? 'Revisar actividad' : consulta.evaluacion?.estado === 'SinCandidatos' ? 'Sin ofertas elegibles' : 'Disponible';
   const puedeAdelantar = habilitado && !activa && !cupoCompleto && !!cupo && consulta?.adelantoDisponible === true && segundosRestantes > 0;
   async function adelantar() {
@@ -180,7 +181,7 @@ export default function ActividadPostulacionesIA() {
     try {
       await adelantarEvaluacion();
       setConsulta((anterior) => anterior ? { ...anterior, adelantoDisponible: false, proximoCicloUtc: null } : anterior);
-      avisar('Evaluación adelantada solicitada.');
+
       notificarCambioOfertas('adelantar-evaluacion');
     } catch (err) { avisar(err.message, 'error'); notificarCambioOfertas('conflicto'); }
     finally { setAdelantando(false); }
@@ -236,7 +237,7 @@ export default function ActividadPostulacionesIA() {
         <div className="flex items-center justify-between"><span className="text-slate-600">Cupo diario del agente</span><strong className={`tabular-nums ${modoDesactivado ? 'text-slate-600' : cupoCompleto ? 'text-yellow-800' : 'text-primary-700'}`}>{!error && cupo ? `${cupo.consumidas}/${cupo.limite}` : '—'}</strong></div>
         {!error && cupo && <div role="progressbar" aria-label="Cupo diario consumido" aria-valuemin={0} aria-valuemax={cupo.limite} aria-valuenow={Math.min(cupo.consumidas, cupo.limite)} className="h-2 overflow-hidden rounded-full bg-slate-100"><div className={`h-full rounded-full bg-gradient-to-r transition-[width] duration-300 ${modoDesactivado ? 'from-slate-400 via-slate-500 to-slate-600' : cupoCompleto ? 'from-yellow-400 via-yellow-500 to-amber-500' : 'from-sky-500 via-teal-500 to-emerald-500'}`} style={{ width: `${Math.min(100, cupo.consumidas / Math.max(1, cupo.limite) * 100)}%` }}/></div>}
         {!error && ['Preparando', 'EnModificacion'].includes(activa?.estado) && <CancelarPreparacion key={activa.id} preparacion={activa} className="w-full rounded-lg border border-red-200 px-3 py-2 text-xs font-semibold text-red-700 hover:bg-red-50 disabled:opacity-50 cursor-pointer"/>}
-        {destino && <Link to={destino} onClick={() => { setExpandida(false); setObjetivo(null); }} className={`flex items-center justify-between rounded-lg px-3 py-2 font-semibold text-white ${requiereAprobacion(seguimiento) ? 'bg-amber-700 hover:bg-amber-800' : 'bg-emerald-700 hover:bg-emerald-800'}`}>Ver postulación <ArrowRight size={14}/></Link>}
+        {destino && <Link to={destino} onClick={() => { setExpandida(false); setObjetivo(null); }} className={`flex items-center justify-between rounded-lg px-3 py-2 font-semibold text-white ${requiereAprobacion(seguimiento) ? 'bg-violet-700 hover:bg-violet-800' : 'bg-emerald-700 hover:bg-emerald-800'}`}>{requiereAprobacion(seguimiento) ? 'Revisar aprobación' : 'Ver postulación'} <ArrowRight size={14}/></Link>}
       </div>}
     </div>
   </aside>{detalleOferta && <Suspense fallback={<div role="status" className="fixed inset-0 z-[90] grid place-items-center bg-slate-950/50"><div className="rounded-xl bg-white p-4 text-sm text-slate-700">Cargando detalle… <button type="button" onClick={() => setDetalleOferta(null)} className="ml-3 text-primary-700 underline">Cerrar</button></div></div>}><DetalleOferta key={detalleOferta.empleoId} empleo={detalleOferta} onCerrar={() => setDetalleOferta(null)} mostrarAcciones={false}/></Suspense>}</>, document.body);
