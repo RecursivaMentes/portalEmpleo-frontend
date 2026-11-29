@@ -1,15 +1,16 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { Link, useParams, useSearchParams } from 'react-router-dom';
+import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { LoaderCircle, RefreshCw, CodeXml, ArrowRight, FileCheck, BriefcaseBusiness, X } from 'lucide-react';
 import { obtenerCvs, obtenerVistaPreviaCv } from '../services/cvsService';
 import {
   avisar, misPostulaciones, pendientes, preparaciones, quitarPendiente,
-  cancelarPreparacion, obtenerPreparacion, proponerCambios, aceptarCambios, descartarCambios,
+  obtenerPreparacion, proponerCambios, aceptarCambios, descartarCambios,
   modificarConIA, enviarPreparacion, compararCvIA, aprobarCvIA, obtenerCvEnviado,
-  ofertasDescartadas, restaurarOferta, verSeguimientoIA,
+  ofertasDescartadas, restaurarOferta, verSeguimientoIA, guardarOrdenManual,
 } from '../services/postulacionesService';
 import AccionesPostulacion from '../components/AccionesPostulacion';
 import ConfirmacionAccion from '../components/ConfirmacionAccion';
+import CancelarPreparacion from '../components/CancelarPreparacion';
 import DetalleOferta from '../components/DetalleOferta';
 import ConfiguracionAgenteCompacta from '../components/ConfiguracionAgenteCompacta';
 import { TituloPostulacion, AccionesSeguimiento } from '../components/SeguimientoRealizadas';
@@ -62,8 +63,8 @@ function OfertasDescartadas() {
     finally { setOcupada(null); }
   }
   return <details className="mb-5 rounded-xl border border-slate-200 bg-white p-4 text-sm">
-    <summary className="cursor-pointer font-semibold text-slate-800">Ofertas que la IA no volverá a seleccionar {!cargando && !error && `(${ids.length})`}</summary>
-    <p className="mt-2 text-xs text-slate-500">Aquí aparecen las ofertas marcadas con «No me interesa» o retiradas. La IA no se postulará automáticamente a ellas. Podés volver a incluirlas sin agregarlas a pendientes.</p>
+    <summary className="cursor-pointer font-semibold text-slate-800">Ofertas que no me interesan {!cargando && !error && `(${ids.length})`}</summary>
+    <p className="mt-2 text-xs text-slate-500">El agente no seleccionará estas ofertas hasta que decidas volver a incluirlas. Las exclusiones de versiones anteriores también se conservan aquí; revisalas si corresponde.</p>
     {cargando ? <p role="status" className="mt-3 flex items-center gap-2 text-slate-500"><LoaderCircle size={16} className="animate-spin"/>Consultando ofertas...</p> : error ? <ErrorConsulta mensaje={error} recargar={() => setRevision((x) => x + 1)}/> : ids.length === 0 ? <p className="mt-3 text-slate-500">No hay ofertas excluidas.</p> :
       <ul className="mt-3 divide-y divide-slate-100">{ids.map((id) => <li key={id} className="flex flex-wrap items-center justify-between gap-2 py-3"><div><p className="font-medium text-slate-800"><TituloPostulacion empleoId={id}/></p><p className="text-xs text-slate-500">Referencia: {id.slice(0, 8)}</p></div><button type="button" disabled={!!ocupada} onClick={() => restaurar(id)} className={btn}>{ocupada === id ? 'Restaurando...' : 'Volver a incluir'}</button></li>)}</ul>}
   </details>;
@@ -156,7 +157,7 @@ function Revision({ preparacion, refrescar }) {
     </div>}
     {(editable || requiereCv) && <div><label htmlFor={`instrucciones-${id}`} className="mb-1 block text-sm font-semibold">Pedir cambios a la IA</label><textarea id={`instrucciones-${id}`} maxLength={1000} rows={3} value={instrucciones} onChange={(e) => setInstrucciones(e.target.value)} disabled={ocupado || cambios} placeholder="Indicá qué querés modificar..." className="w-full rounded-xl border border-slate-200 p-3 text-sm"/><button disabled={ocupado || cambios || !instrucciones.trim()} onClick={() => operar(() => modificarConIA(id, version, instrucciones.trim()), 'Se solicitaron los cambios a la IA.')} className={`${btn} borde-ia mt-2`}>Solicitar cambios con IA</button></div>}
     {editable && <button disabled={ocupado || cambios || !actual.cvId} onClick={() => operar(() => enviarPreparacion(id, version), 'Postulación enviada correctamente.', true)} className={primario}>Aprobar y enviar postulación</button>}
-    {['Preparando', 'EnModificacion', 'PendienteAprobacion', 'PendienteAprobacionCv'].includes(actual.estado) && <button disabled={ocupado} onClick={() => operar(() => cancelarPreparacion(id), 'Se solicitó cancelar la preparación.', true)} className={`${btn} ml-2`}>Cancelar preparación</button>}
+    {['Preparando', 'EnModificacion', 'PendienteAprobacion', 'PendienteAprobacionCv'].includes(actual.estado) && <CancelarPreparacion preparacion={actual} disabled={ocupado} className={`${btn} ml-2`} onCancelada={async (resultado) => { if (resultado) setActual(resultado); await refrescar(true); }}/>}
     {ocupado && <p role="status" className="flex items-center gap-2 text-sm text-primary-700"><LoaderCircle size={15} className="animate-spin"/>Procesando...</p>}
   </div>;
 }
@@ -165,7 +166,7 @@ const grillaPostulaciones = 'grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:g
 const botonOferta = 'inline-flex w-full items-center justify-center gap-2 rounded-lg bg-primary-50 hover:bg-primary-100 text-primary-700 px-3 py-2 text-xs font-semibold cursor-pointer transition-colors focus-visible:ring-2 focus-visible:ring-primary-500';
 const botonTarjeta = 'inline-flex w-full items-center justify-center gap-2 rounded-lg border border-slate-200 bg-white px-3 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50 disabled:opacity-50 disabled:cursor-not-allowed cursor-pointer';
 const estadosRealizadas = {
-  Pendiente: ['Enviada · pendiente de revisión', 'text-primary-700', 'border-t-primary-500'],
+  Pendiente: ['Enviada · pendiente de revisión', 'text-emerald-700', 'border-t-emerald-500'],
   EnRevision: ['En revisión', 'text-primary-700', 'border-t-primary-500'],
   Entrevista: ['Entrevista', 'text-violet-700', 'border-t-violet-500'],
   Aceptada: ['Aceptada', 'text-emerald-700', 'border-t-emerald-500'],
@@ -221,6 +222,7 @@ function EsqueletoTarjetas() {
 }
 
 function TarjetaPostulacion({ item, seccion, quitando, onOferta, onQuitar, onRevisar }) {
+  const navegar = useNavigate();
   const esPendiente = seccion === 'pendientes';
   const esAprobacion = seccion === 'aprobaciones';
   const compatibilidad = estiloCompatibilidad(item.compatibilidad);
@@ -233,21 +235,32 @@ function TarjetaPostulacion({ item, seccion, quitando, onOferta, onQuitar, onRev
   const estadoTrabajo = esPendiente ? item.estadoPreparacion : esAprobacion ? item.estado : null;
   const trabajando = enCurso.includes(estadoTrabajo);
   const tienePreparacion = esPendiente && !!item.preparacionId;
-  return <article className={`group relative flex min-w-0 flex-col rounded-xl border border-slate-200 border-t-[3px] ${borde} bg-white p-3 shadow-sm transition-all duration-300 hover:-translate-y-0.5 hover:shadow-lg focus-within:z-20`}>
+  const piel = esPendiente
+    ? 'border-sky-200 border-t-sky-500 from-sky-50/90 via-white to-white hover:shadow-sky-100'
+    : esAprobacion
+      ? 'border-amber-200 border-t-amber-500 from-amber-50/90 via-white to-white hover:shadow-amber-100'
+      : 'border-emerald-200 border-t-emerald-500 from-emerald-50/90 via-white to-white hover:shadow-emerald-100';
+  const tipoSeccion = esPendiente ? 'Oferta guardada' : esAprobacion ? 'Propuesta IA' : 'Postulación enviada';
+  const claseSeccion = esPendiente ? 'bg-sky-100 text-sky-800' : esAprobacion ? 'bg-amber-100 text-amber-900' : 'bg-emerald-100 text-emerald-900';
+  const detalleEstado = esPendiente ? (item.disponible === false ? 'Ya no admite nuevas postulaciones.' : tienePreparacion ? 'Consultá el estado de la preparación debajo.' : item.reintentarDesdeUtc ? 'La oferta se conserva para un próximo ciclo.' : 'Disponible para preparar una postulación.')
+    : esAprobacion ? (item.estado === 'PendienteAprobacionCv' ? 'Primero necesitás revisar los cambios del CV.' : 'Revisá y confirmá la propuesta para enviarla.')
+      : ({ Pendiente: 'La empresa todavía no revisó la postulación.', EnRevision: 'La empresa está evaluando tu perfil.', Entrevista: 'La postulación avanzó a la etapa de entrevista.', Aceptada: 'La empresa aceptó tu postulación.', Rechazada: 'La empresa rechazó tu postulación.', Retirada: 'Retiraste esta postulación.' }[item.estado] || 'Consultá el historial para conocer su evolución.');
+  return <article className={`group relative flex min-w-0 flex-col rounded-xl border border-t-[3px] bg-gradient-to-b ${piel} p-3 shadow-sm transition-all duration-300 hover:-translate-y-0.5 hover:shadow-lg focus-within:z-20`}>
     <div className="mb-2 flex items-center justify-between gap-2">
       <div className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border ${fondo} ${color}`}><CodeXml size={22} strokeWidth={2}/></div>
       {esPendiente ? <IndicadorCompatibilidad porcentaje={item.compatibilidad}/> : <span className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border ${fondo} ${color}`}>{trabajando ? <LoaderCircle size={20} className="animate-spin" aria-label="IA trabajando"/> : esAprobacion ? <FileCheck size={21} aria-hidden="true"/> : <BriefcaseBusiness size={21} aria-hidden="true"/>}</span>}
     </div>
     <div className="mb-2">
       <h3 className="break-words text-base font-semibold leading-tight text-slate-900 transition-colors group-hover:text-primary-700">{item.titulo || <TituloPostulacion empleoId={item.empleoId}/>}</h3>
-      <p className={`mt-2 inline-flex rounded-md border px-2 py-1 text-xs font-semibold ${fondo} ${color}`}>{etiqueta}</p>
+      <div className="mt-2 flex flex-wrap items-center gap-1.5"><span className={`rounded-md px-2 py-1 text-[10px] font-semibold ${claseSeccion}`}>{tipoSeccion}</span><span className={`inline-flex items-center gap-1.5 rounded-md border px-2 py-1 text-xs font-semibold ${fondo} ${color}`}><span aria-hidden="true" className="h-1.5 w-1.5 shrink-0 rounded-full bg-current"/>{etiqueta}</span></div>
+      <p className="mt-1.5 text-[11px] leading-relaxed text-slate-600">{detalleEstado}</p>
       {esPendiente && <p className="mt-1 text-[11px] text-slate-500">Guardada: {fecha(item.fechaAgregado)}</p>}
       {esAprobacion && <p className="mt-1 text-[11px] text-slate-500">Creada: {fecha(item.fechaCreacion)}</p>}
       {!esPendiente && !esAprobacion && <p className="mt-1 text-[11px] text-slate-500">Enviada: {fecha(item.fechaPostulacion)}</p>}
     </div>
     <div className="mb-2 border-t border-slate-100"/>
     <div className="flex flex-1 flex-col gap-2 text-xs text-slate-600">
-      {esPendiente && <><p>Prioridad: <strong className="text-slate-800">{item.prioridad ?? 'Sin calcular'}</strong></p><p>Cierre: <strong className="text-slate-800">{fecha(item.fechaCierre)}</strong></p>{item.disponible === false && <p className="rounded-lg bg-amber-50 p-2 text-amber-800">{item.motivoNoDisponible || 'Esta oferta no está disponible.'}</p>}{tienePreparacion && <button type="button" onClick={() => verSeguimientoIA(item.preparacionId)} className="flex items-center gap-1 rounded-lg bg-violet-50 p-2 font-medium text-violet-700 hover:bg-violet-100 cursor-pointer">{trabajando && <LoaderCircle size={14} className="shrink-0 animate-spin"/>}{descripcionEstado(estadoTrabajo)}</button>}</>}
+      {esPendiente && <><p>Prioridad calculada: <strong className="text-slate-800">{item.prioridad ?? 'Sin calcular'}</strong></p>{item.reintentarDesdeUtc && <p className="rounded-lg bg-amber-50 p-2 text-amber-800">IA en espera hasta {new Date(item.reintentarDesdeUtc).toLocaleString('es-AR')}</p>}<p>Cierre: <strong className="text-slate-800">{fecha(item.fechaCierre)}</strong></p>{item.disponible === false && <p className="rounded-lg bg-amber-50 p-2 text-amber-800">{item.motivoNoDisponible || 'Esta oferta no está disponible.'}</p>}{tienePreparacion && <button type="button" onClick={() => ['PendienteAprobacion', 'PendienteAprobacionCv'].includes(estadoTrabajo) ? navegar(`/postulaciones/aprobaciones?preparacion=${encodeURIComponent(item.preparacionId)}`) : verSeguimientoIA(item.preparacionId)} className="flex items-center gap-1 rounded-lg bg-violet-50 p-2 font-medium text-violet-700 hover:bg-violet-100 cursor-pointer">{trabajando && <LoaderCircle size={14} className="shrink-0 animate-spin"/>}{descripcionEstado(estadoTrabajo)}</button>}</>}
       {!esPendiente && <><p>Origen: <strong className="text-slate-800">{origenes[item.origen] || 'No informado'}</strong></p>{item.fuenteOferta && <p>Seleccionada desde: <strong className="text-slate-800">{fuentes[item.fuenteOferta] || item.fuenteOferta}</strong></p>}</>}
       {esAprobacion && item.estado === 'PendienteAprobacionCv' && <p className="rounded-lg bg-amber-50 p-2 text-amber-800">Revisá los cambios propuestos al CV.</p>}
       {esAprobacion && item.estado === 'PendienteAprobacion' && <p className="rounded-lg bg-amber-50 p-2 text-amber-800">La propuesta requiere tu revisión antes de enviarse.</p>}
@@ -255,11 +268,11 @@ function TarjetaPostulacion({ item, seccion, quitando, onOferta, onQuitar, onRev
       {!esPendiente && !esAprobacion && <p>Historial: <strong className="text-slate-800">{Array.isArray(item.historial) ? item.historial.length : 0} eventos</strong></p>}
     </div>
     <div className="mt-auto flex flex-col gap-1 pt-2">
-      <button type="button" onClick={() => onOferta(item)} className={botonOferta}>Ver oferta <ArrowRight size={14}/></button>
+      <button type="button" onClick={() => onOferta(item)} className={`${botonOferta} ${esAprobacion ? "!bg-amber-100/70 !text-amber-900 hover:!bg-amber-100" : esPendiente ? "!bg-sky-100/70 !text-sky-800 hover:!bg-sky-100" : "!bg-emerald-100/70 !text-emerald-800 hover:!bg-emerald-100"}`}>Ver oferta <ArrowRight size={14}/></button>
       {esPendiente ? <>
         {item.disponible && <div className="text-[12px] [&_button]:!text-[12px] [&_button]:!py-1.5 [&_button]:!px-2 [&_button]:!min-h-0 [&_button]:!h-auto"><AccionesPostulacion empleo={{ id: item.empleoId, titulo: item.titulo }}/></div>}
         <button type="button" disabled={quitando === item.empleoId} onClick={() => onQuitar(item.empleoId)} className={botonTarjeta}>{quitando === item.empleoId ? 'Quitando...' : 'Quitar de pendientes'}</button>
-      </> : <button type="button" onClick={() => onRevisar(item.id)} className="w-full rounded-lg bg-primary-600 px-3 py-2 text-xs font-semibold text-white hover:bg-primary-700 cursor-pointer">{esAprobacion ? 'Ver preparación y revisar' : 'Ver postulación e historial'}</button>}
+      </> : <button type="button" onClick={() => onRevisar(item.id)} className={`w-full rounded-lg px-3 py-2 text-xs font-semibold text-white cursor-pointer ${esAprobacion ? 'bg-amber-700 hover:bg-amber-800' : 'bg-emerald-700 hover:bg-emerald-800'}`}>{esAprobacion ? 'Ver preparación y revisar' : 'Ver postulación e historial'}</button>}
     </div>
   </article>;
 }
@@ -289,13 +302,13 @@ function VentanaPostulacion({ item, seccion, onCerrar, refrescar, descargar }) {
   const aprobacion = seccion === 'aprobaciones';
   return <div className="fixed inset-0 z-[90] flex items-center justify-center bg-slate-950/65 p-3 sm:p-6" onMouseDown={(e) => { if (e.target === e.currentTarget) onCerrar(); }}>
     <section ref={panel} role="dialog" aria-modal="true" aria-labelledby="titulo-ventana-postulacion" className="flex max-h-[90vh] w-full max-w-[1100px] flex-col overflow-hidden rounded-2xl bg-white shadow-2xl">
-      <header className={`flex shrink-0 items-start justify-between gap-4 border-b px-5 py-5 sm:px-8 ${aprobacion ? 'border-amber-200 bg-gradient-to-r from-amber-50 to-white' : 'border-primary-200 bg-gradient-to-r from-primary-50 to-white'}`}><div><p className="text-xs font-semibold uppercase tracking-wide text-primary-700">{aprobacion ? 'Revisión de preparación' : 'Detalle de postulación'}</p><h2 id="titulo-ventana-postulacion" className="mt-1 break-words text-xl font-bold text-slate-900 sm:text-2xl">{item.titulo || <TituloPostulacion empleoId={item.empleoId}/>}</h2></div><button type="button" ref={cierre} onClick={onCerrar} aria-label="Cerrar ventana" className="rounded-lg p-2 text-slate-500 hover:bg-slate-100 cursor-pointer"><X size={23}/></button></header>
+      <header className={`flex shrink-0 items-start justify-between gap-4 border-b px-5 py-5 sm:px-8 ${aprobacion ? 'border-amber-200 bg-gradient-to-r from-amber-50 to-white' : 'border-emerald-200 bg-gradient-to-r from-emerald-50 to-white'}`}><div><p className="text-xs font-semibold uppercase tracking-wide text-primary-700">{aprobacion ? 'Revisión de preparación' : 'Detalle de postulación'}</p><h2 id="titulo-ventana-postulacion" className="mt-1 break-words text-xl font-bold text-slate-900 sm:text-2xl">{item.titulo || <TituloPostulacion empleoId={item.empleoId}/>}</h2></div><button type="button" ref={cierre} onClick={onCerrar} aria-label="Cerrar ventana" className="rounded-lg p-2 text-slate-500 hover:bg-slate-100 cursor-pointer"><X size={23}/></button></header>
       <div className="overflow-y-auto px-5 py-6 sm:px-8">
         {aprobacion ? <Revision preparacion={item} refrescar={refrescar}/> : <div className="grid gap-5 lg:grid-cols-[minmax(0,1fr)_290px]">
           <div className="min-w-0 space-y-4">
             <section className="rounded-xl border border-primary-100 bg-white p-4 shadow-sm">
               <h3 className="mb-3 flex items-center gap-2 text-sm font-bold text-primary-800"><FileCheck size={17}/> Estado de la postulación</h3>
-              <div className={`rounded-lg border-l-4 bg-slate-50 p-3 ${item.estado === 'Aceptada' ? 'border-emerald-500' : item.estado === 'Rechazada' ? 'border-red-500' : item.estado === 'Retirada' ? 'border-slate-400' : item.estado === 'Entrevista' ? 'border-violet-500' : 'border-primary-500'}`}><p className={`text-base font-bold ${estadosRealizadas[item.estado]?.[1] || 'text-slate-700'}`}>{estadosRealizadas[item.estado]?.[0] || item.estado}</p><p className="mt-1 text-xs text-slate-600">Enviada: {fecha(item.fechaPostulacion)}</p></div>
+              <div className={`rounded-lg border-l-4 bg-slate-50 p-3 ${['Aceptada', 'Pendiente'].includes(item.estado) ? 'border-emerald-500' : item.estado === 'Rechazada' ? 'border-red-500' : item.estado === 'Retirada' ? 'border-slate-400' : item.estado === 'Entrevista' ? 'border-violet-500' : 'border-primary-500'}`}><p className={`text-base font-bold ${estadosRealizadas[item.estado]?.[1] || 'text-slate-700'}`}>{estadosRealizadas[item.estado]?.[0] || item.estado}</p><p className="mt-1 text-xs text-slate-600">Enviada: {fecha(item.fechaPostulacion)}</p></div>
               <HistorialPostulacion item={item}/>
             </section>
             {item.textoPresentacion && <section className="rounded-xl border border-slate-200 bg-white p-4 shadow-sm"><h3 className="mb-3 text-sm font-bold text-primary-800">Texto de presentación enviado</h3><p className="max-h-64 overflow-y-auto whitespace-pre-wrap break-words rounded-lg bg-slate-50 p-3 text-sm leading-relaxed text-slate-700">{item.textoPresentacion}</p></section>}
@@ -315,7 +328,7 @@ export default function Postulaciones() {
   const { seccion } = useParams();
   const [parametros, setParametros] = useSearchParams();
   const idSolicitado = parametros.get('preparacion') || parametros.get('postulacion');
-  const consultaRef = useRef({ numero: 0 });
+  const consultaRef = useRef({ numero: 0, controlador: null });
   const pestaña = ['pendientes', 'aprobaciones', 'realizadas'].includes(seccion) ? seccion : 'pendientes';
   const [datos, setDatos] = useState([]);
   const [paginas, setPaginas] = useState({});
@@ -325,11 +338,15 @@ export default function Postulaciones() {
   const [quitando, setQuitando] = useState(null);
   const [pendienteQuitar, setPendienteQuitar] = useState(null);
   const [detalle, setDetalle] = useState(null);
+  const [guardandoOrden, setGuardandoOrden] = useState(false);
   const cargar = useCallback(async (silenciosa = false) => {
+    consultaRef.current.controlador?.abort();
+    const controlador = new AbortController();
+    consultaRef.current.controlador = controlador;
     const numero = ++consultaRef.current.numero;
     if (silenciosa !== true) { setCargando(true); setError(''); }
     try {
-      const respuesta = await ({ pendientes, aprobaciones: preparaciones, realizadas: misPostulaciones }[pestaña])();
+      const respuesta = await ({ pendientes, aprobaciones: preparaciones, realizadas: misPostulaciones }[pestaña])(controlador.signal);
       if (numero !== consultaRef.current.numero) return;
       const lista = Array.isArray(respuesta) ? respuesta : [];
       setDatos(lista); setError('');
@@ -338,7 +355,7 @@ export default function Postulaciones() {
         : lista.length;
       const maximo = Math.max(1, Math.ceil(cantidad / 16));
       setPaginas((actual) => ({ ...actual, [pestaña]: Math.min(actual[pestaña] ?? 1, maximo) }));
-    } catch (err) { if (numero === consultaRef.current.numero) { if (silenciosa !== true) setDatos([]); setError(err.message); } }
+    } catch (err) { if (!controlador.signal.aborted && numero === consultaRef.current.numero) { if (silenciosa !== true) setDatos([]); setError(err.message); } }
     finally { if (numero === consultaRef.current.numero) setCargando(false); }
   }, [pestaña]);
   useEffect(() => {
@@ -347,7 +364,7 @@ export default function Postulaciones() {
     const control = consultaRef.current;
     const actualizar = () => cargar(true);
     window.addEventListener('recursiva:ofertas-actualizadas', actualizar);
-    return () => { activo = false; control.numero++; window.removeEventListener('recursiva:ofertas-actualizadas', actualizar); };
+    return () => { activo = false; control.numero++; control.controlador?.abort(); window.removeEventListener('recursiva:ofertas-actualizadas', actualizar); };
   }, [cargar]);
   useEffect(() => {
     if (!['aprobaciones', 'realizadas'].includes(pestaña) || !idSolicitado || cargando) return;
@@ -387,7 +404,12 @@ export default function Postulaciones() {
     try { const archivo = await obtenerCvEnviado(id); const url = URL.createObjectURL(archivo); const a = document.createElement('a'); a.href = url; a.download = `cv-enviado-${id}.${archivo.type?.includes("wordprocessingml") ? "docx" : "pdf"}`; a.click(); setTimeout(() => URL.revokeObjectURL(url), 1000); }
     catch (err) { avisar(err.message, 'error'); }
   }
-  const titulos = { pendientes: 'Pendientes de postulación', aprobaciones: 'Requieren tu aprobación', realizadas: 'Postulaciones realizadas' };
+  const titulos = { pendientes: 'Ofertas pendientes', aprobaciones: 'Requieren tu aprobación', realizadas: 'Postulaciones realizadas' };
+  const subtitulos = {
+    pendientes: 'Organizá las ofertas a las que querés postularte y definí su orden de procesamiento.',
+    aprobaciones: 'Gestioná las propuestas de postulación realizadas por la inteligencia artificial.',
+    realizadas: 'Revisá el detalle de todas las postulaciones realizadas desde tu perfil.',
+  };
   // Conservar los filtros de cada sección y paginar después de aplicarlos.
   const filtradas = pestaña === 'aprobaciones' ? datos.filter((x) => ['PendienteAprobacion', 'PendienteAprobacionCv'].includes(x.estado)) : datos;
   const porPagina = 16;
@@ -395,11 +417,27 @@ export default function Postulaciones() {
   const paginaActual = Math.min(paginas[pestaña] ?? 1, totalPaginas);
   const visibles = filtradas.slice((paginaActual - 1) * porPagina, paginaActual * porPagina);
   const seleccionado = seleccion?.seccion === pestaña ? filtradas.find((item) => item.id === seleccion.id) : null;
+  const manual = pestaña === 'pendientes' && filtradas.some((item) => item.ordenManualActivo);
+  async function moverOferta(id, destino) {
+    if (!manual || guardandoOrden || !id) return;
+    const ids = filtradas.map((item) => item.empleoId);
+    const anterior = ids.indexOf(id);
+    if (anterior < 0 || destino < 0 || destino >= ids.length || anterior === destino) return;
+    ids.splice(anterior, 1); ids.splice(destino, 0, id);
+    setGuardandoOrden(true);
+    try {
+      await guardarOrdenManual(ids);
+      await cargar(true);
+      setPaginas((actual) => ({ ...actual, pendientes: Math.floor(destino / porPagina) + 1 }));
+      avisar('Orden manual guardado.');
+    } catch (err) { avisar(err.message, 'error'); await cargar(true); }
+    finally { setGuardandoOrden(false); }
+  }
   return <main className="min-h-screen bg-slate-50 pb-6">
     <section className="bg-gradient-to-r from-primary-700 via-primary-600 to-accent-700 text-white">
       <div className="mx-auto w-full max-w-[1440px] px-4 py-5 sm:px-6">
         <h1 className="text-3xl font-bold leading-tight tracking-tight">{titulos[pestaña]}</h1>
-        <p className="mt-1 text-sm text-primary-100">Gestioná tus postulaciones y revisá su evolución.</p>
+        <p className="mt-1 text-sm text-primary-100">{subtitulos[pestaña]}</p>
       </div>
     </section>
     <div className="mx-auto w-full max-w-[1440px] px-4 pt-4 sm:px-6">
@@ -408,8 +446,19 @@ export default function Postulaciones() {
         <div><h2 className="text-xl font-bold tracking-tight text-slate-900">{titulos[pestaña]}</h2><p className="mt-1 text-xs text-slate-500">{cargando ? 'Consultando postulaciones...' : error ? 'No se pudo consultar el listado.' : `${filtradas.length} ${filtradas.length === 1 ? 'oferta' : 'ofertas'}`}</p></div>
         <button type="button" onClick={cargar} className={`${btn} flex items-center gap-2`} disabled={cargando}><RefreshCw size={16} className={cargando ? 'animate-spin' : ''}/>Actualizar</button>
       </div>
+      {manual && <p className="mb-3 rounded-xl border border-sky-200 bg-sky-50 px-3 py-2 text-xs text-sky-800">Orden definido por vos. Arrastrá el control de una tarjeta sobre otra o elegí su posición para moverla entre páginas. El agente sigue este orden; el puntaje de prioridad no cambia. {guardandoOrden && 'Guardando...'}</p>}
       {cargando ? <EsqueletoTarjetas/> : error ? <ErrorConsulta mensaje={error} recargar={cargar}/> : visibles.length === 0 ? <div className={`${tarjeta} text-center text-slate-600`}>No hay elementos en esta sección. <Link to="/empleos" className="font-semibold text-primary-700 underline">Buscar empleos</Link></div> : <div className={grillaPostulaciones}>
-        {visibles.map((item) => <TarjetaPostulacion key={item.id || item.empleoId} item={item} seccion={pestaña} quitando={quitando} onOferta={setDetalle} onQuitar={quitar} onRevisar={(id) => setSeleccion({ id, seccion: pestaña })}/>)}
+        {visibles.map((item, indice) => {
+          const tarjetaActual = <TarjetaPostulacion key={item.id || item.empleoId} item={item} seccion={pestaña} quitando={quitando} onOferta={setDetalle} onQuitar={quitar} onRevisar={(id) => setSeleccion({ id, seccion: pestaña })}/>;
+          const posicion = (paginaActual - 1) * porPagina + indice;
+          return manual ? <div key={item.empleoId} className="flex min-w-0 flex-col gap-1 [&>article]:flex-1" onDragOver={(e) => { if (!guardandoOrden) e.preventDefault(); }} onDrop={(e) => { e.preventDefault(); moverOferta(e.dataTransfer.getData('text/plain'), posicion); }}>
+            <div className="flex items-center gap-2 rounded-lg border border-sky-200 bg-sky-50 px-2 py-1.5 text-xs font-semibold text-sky-800">
+              <button type="button" draggable={!guardandoOrden} disabled={guardandoOrden} onDragStart={(e) => { e.dataTransfer.effectAllowed = 'move'; e.dataTransfer.setData('text/plain', item.empleoId); }} className="cursor-grab rounded px-1 text-lg leading-none active:cursor-grabbing disabled:opacity-50" aria-label="Arrastrar oferta" title="Arrastrá hasta otra tarjeta">⠿</button>
+              <span className="flex-1">Tu orden</span>
+              <select aria-label={`Posición manual de ${item.titulo || 'la oferta'}`} disabled={guardandoOrden} className="rounded border border-sky-200 bg-white px-1 py-1" value={posicion} onChange={(e) => moverOferta(item.empleoId, Number(e.target.value))}>{filtradas.map((otra, i) => <option key={otra.empleoId} value={i}>{i + 1} de {filtradas.length}</option>)}</select>
+            </div>{tarjetaActual}
+          </div> : tarjetaActual;
+        })}
       </div>}
       {!cargando && !error && totalPaginas > 1 && (
         <nav aria-label={`Paginación de ${titulos[pestaña]}`} className="mt-4 flex items-center justify-center gap-3 text-sm">

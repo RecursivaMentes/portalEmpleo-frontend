@@ -29,14 +29,14 @@ async function ejecutar(metodo, ruta, datos, config = {}) {
   } catch (error) { throw errorLegible(error); }
 }
 
-export const misPostulaciones = () => ejecutar('get', '/me');
+export const misPostulaciones = (signal) => ejecutar('get', '/me', undefined, { signal });
 export const retirarPostulacion = (id) => actualizarOferta('post', '/' + encodeURIComponent(id) + '/estado', { estado: 'Retirada' }, 'retirar');
 export const eliminarPostulacionHistorial = (id) => actualizarOferta('delete', '/' + encodeURIComponent(id), undefined, 'eliminar');
 export const validarDisponibilidadManual = (empleoId) => ejecutar('get', `/ofertas/${encodeURIComponent(empleoId)}/disponibilidad-manual`);
 export const postularManualmente = (empleoId, cvId, textoPresentacion) => actualizarOferta('post', '/', {
   usuarioId: obtenerUsuarioIdActual(), empleoId, cvId, textoPresentacion: textoPresentacion.trim() || null,
 }, 'enviar');
-export const pendientes = () => ejecutar('get', '/pendientes/me');
+export const pendientes = (signal) => ejecutar('get', '/pendientes/me', undefined, { signal });
 export const agregarPendiente = (empleoId) => actualizarOferta('post', '/pendientes', { empleoId }, 'guardar');
 export const quitarPendiente = (empleoId) => actualizarOferta('delete', `/pendientes/${encodeURIComponent(empleoId)}`, undefined, 'quitar');
 export const ofertasDescartadas = () => ejecutar('get', '/descartadas/me');
@@ -61,9 +61,10 @@ async function actualizarOferta(metodo, ruta, datos, accion) {
   }
 }
 export const solicitarPostulacionIA = (empleoId) => actualizarOferta('post', '/preparaciones/solicitar-con-ia', { empleoId }, 'solicitar-ia');
-export const preparaciones = () => ejecutar('get', '/preparaciones/me');
-export const preparacionActiva = () => ejecutar('get', '/preparaciones/activa/me');
-export const obtenerPreparacion = (id) => ejecutar('get', `/preparaciones/${encodeURIComponent(id)}`);
+export const preparaciones = (signal) => ejecutar('get', '/preparaciones/me', undefined, { signal });
+export const preparacionActiva = (signal) => ejecutar('get', '/preparaciones/activa/me', undefined, { signal });
+export const adelantarEvaluacion = () => ejecutar('post', '/preparaciones/adelantar');
+export const obtenerPreparacion = (id, signal) => ejecutar('get', `/preparaciones/${encodeURIComponent(id)}`, undefined, { signal });
 export const compararCvIA = (id) => ejecutar('get', `/preparaciones/${encodeURIComponent(id)}/comparacion-cv-ia`);
 export const aprobarCvIA = (id, versionEdicion) => actualizarOferta('post', `/preparaciones/${encodeURIComponent(id)}/aprobar-cv-ia`, { versionEdicion }, 'aprobar-cv');
 export const proponerCambios = (id, propuesta) => actualizarOferta('post', `/preparaciones/${encodeURIComponent(id)}/proponer-cambios`, propuesta, 'proponer');
@@ -71,7 +72,18 @@ export const aceptarCambios = (id, versionEdicion) => actualizarOferta('post', `
 export const descartarCambios = (id, versionEdicion) => actualizarOferta('post', `/preparaciones/${encodeURIComponent(id)}/descartar-cambios`, { versionEdicion }, 'descartar-cambios');
 export const modificarConIA = (id, versionEdicion, instrucciones) => actualizarOferta('post', `/preparaciones/${encodeURIComponent(id)}/solicitar-cambios-ia`, { versionEdicion, instrucciones }, 'modificar-ia');
 export const enviarPreparacion = (id, versionEdicion) => actualizarOferta('post', `/preparaciones/${encodeURIComponent(id)}/enviar`, { versionEdicion }, 'enviar');
-export const cancelarPreparacion = (id) => actualizarOferta('post', `/preparaciones/${encodeURIComponent(id)}/cancelar`, undefined, 'cancelar-ia');
+export const cancelarPreparacion = (id, quitarPendiente = false, excluirOferta = false) => actualizarOferta('post', `/preparaciones/${encodeURIComponent(id)}/cancelar?quitarPendiente=${quitarPendiente}&excluirOferta=${excluirOferta}`, undefined, 'cancelar-ia');
+export const guardarOrdenManual = (ids) => actualizarOferta('put', '/pendientes/orden-manual', ids, 'orden-manual');
+export async function pertenecePendientes(empleoId) {
+  try {
+    verificarSesion();
+    await api.get(`/pendientes/${encodeURIComponent(empleoId)}`);
+    return true;
+  } catch (e) {
+    if (e.response?.status === 404) return false;
+    throw errorLegible(e);
+  }
+}
 export const obtenerCvEnviado = (id) => ejecutar('get', `/${encodeURIComponent(id)}/cv-enviado`, undefined, { responseType: 'blob' });
 export function avisar(mensaje, tipo = 'exito') {
   window.dispatchEvent(new CustomEvent('recursiva:aviso', { detail: { mensaje, tipo } }));
@@ -85,18 +97,19 @@ export function estadoOfertas() {
   const usuarioId = obtenerUsuarioIdActual();
   if (!cacheOfertas || usuarioId !== cacheUsuario || Date.now() > cacheHasta) {
     cacheUsuario = usuarioId;
-    cacheHasta = Date.now() + 3000;
-    cacheOfertas = Promise.allSettled([misPostulaciones(), pendientes(), ofertasDescartadas(), preparaciones()]).then(([r, p, d, t]) => ({
-      realizadas: r.status === 'fulfilled' && Array.isArray(r.value) ? r.value.filter((p) => p.estado !== 'Retirada' && p.estado !== 5) : [],
-      guardadas: p.status === 'fulfilled' && Array.isArray(p.value) ? p.value : [],
-      descartadas: d.status === 'fulfilled' && Array.isArray(d.value) ? d.value : [],
-      descartesVerificados: d.status === 'fulfilled' && Array.isArray(d.value),
-      trabajos: t.status === 'fulfilled' && Array.isArray(t.value) ? t.value.filter((x) => !['Enviada', 'Cancelada', 'Fallida'].includes(x.estado)) : [],
-      trabajosVerificados: t.status === 'fulfilled' && Array.isArray(t.value),
-      realizadasVerificadas: r.status === 'fulfilled' && Array.isArray(r.value),
-      guardadasVerificadas: p.status === 'fulfilled' && Array.isArray(p.value),
-      completo: r.status === 'fulfilled' && p.status === 'fulfilled' && t.status === 'fulfilled',
-    }));
+    // Las tarjetas comparten incluso la petición en curso; el TTL empieza al resolverla.
+    cacheHasta = Infinity;
+    const solicitud = ejecutar('get', '/estado-ofertas/me').then((r) => {
+      if (!['realizadas', 'guardadas', 'descartadas', 'trabajos'].every((k) => Array.isArray(r?.[k])))
+        throw new Error('No se pudo verificar el estado de las ofertas.');
+      if (cacheOfertas === solicitud) cacheHasta = Date.now() + 10000;
+      return { ...r, descartesVerificados: true, trabajosVerificados: true,
+        realizadasVerificadas: true, guardadasVerificadas: true, completo: true };
+    }).catch((err) => {
+      if (cacheOfertas === solicitud) limpiarCacheOfertas();
+      throw err;
+    });
+    cacheOfertas = solicitud;
   }
   return cacheOfertas;
 }

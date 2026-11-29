@@ -1,22 +1,32 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { lazy, Suspense, useCallback, useEffect, useRef, useState } from 'react';
 import { Routes, Route, NavLink, useNavigate, Navigate } from 'react-router-dom';
 import { Briefcase, Sparkles, FileText, ClipboardList, ChevronDown, BriefcaseBusiness, User, UserCircle, LogOut, LogIn, Lock } from 'lucide-react';
-import Empleos from './pages/Empleos';
-import Recomendaciones from './pages/Recomendaciones';
-import IniciarSesion from './pages/IniciarSesion';
-import Registrarse from './pages/Registrarse';
-import Chatbot from './pages/Chatbot';
-import Cvs from './pages/Cvs';
-import FormDatosPersonales from './components/FormDatosPersonales';
-import Postulaciones from './pages/Postulaciones';
-import PerfilLaboral from './pages/PerfilLaboral';
-import CambiarContrasena from './pages/CambiarContrasena';
-import RecuperarContrasena from './pages/RecuperarContrasena';
+// Las páginas se cargan bajo demanda.
 import ModalAutenticacion from './components/Autenticacion';
 import AvisosGlobales from './components/Avisos';
 import { cerrarSesionUsuario, obtenerUsuarioIdActual,obtenerDatosPersonales } from './services/usuariosService';
 import Notificaciones from './components/Notificaciones';
 import ActividadPostulacionesIA from './components/ActividadPostulacionesIA';
+
+const Empleos = lazy(() => import('./pages/Empleos'));
+const Recomendaciones = lazy(() => import('./pages/Recomendaciones'));
+const IniciarSesion = lazy(() => import('./pages/IniciarSesion'));
+const Registrarse = lazy(() => import('./pages/Registrarse'));
+const Chatbot = lazy(() => import('./pages/Chatbot'));
+const Cvs = lazy(() => import('./pages/Cvs'));
+const FormDatosPersonales = lazy(() => import('./components/FormDatosPersonales'));
+const Postulaciones = lazy(() => import('./pages/Postulaciones'));
+const ConfiguracionPostulaciones = lazy(() => import('./pages/ConfiguracionPostulaciones'));
+const PerfilLaboral = lazy(() => import('./pages/PerfilLaboral'));
+const CambiarContrasena = lazy(() => import('./pages/CambiarContrasena'));
+const RecuperarContrasena = lazy(() => import('./pages/RecuperarContrasena'));
+
+function CargaPagina({ chat = false }) {
+  return <div role="status" aria-label={chat ? 'Cargando Chatbot' : 'Cargando página'} className="mx-auto w-full max-w-6xl space-y-5 px-5 py-8 animate-pulse">
+    <div className="h-7 w-2/5 rounded-lg bg-slate-200"/><div className="h-4 w-3/5 rounded bg-slate-100"/>
+    <div className={chat ? 'space-y-3' : 'grid gap-4 sm:grid-cols-2 lg:grid-cols-3'}>{Array.from({ length: chat ? 3 : 6 }, (_, i) => <div key={i} className="h-32 rounded-xl border border-slate-200 bg-slate-50 p-4"><div className="h-4 w-3/4 rounded bg-slate-200"/><div className="mt-4 h-3 w-1/2 rounded bg-slate-100"/><div className="mt-3 h-3 w-full rounded bg-slate-100"/></div>)}</div>
+  </div>;
+}
 
 const enlaceBase = 'inline-flex items-center gap-2 px-4 py-3 text-sm font-semibold border-b-2 transition-colors cursor-pointer';
 const claseEnlace = ({ isActive }) => `${enlaceBase} ${isActive ? 'border-primary-600 text-primary-700' : 'border-transparent text-slate-500 hover:text-primary-700 hover:border-primary-200'}`;
@@ -125,7 +135,7 @@ export default function App() {
     return usuarioId ? elemento : <Pendiente solicitarIngreso={pedirLogin}/>;
   };
   return <>
-    <Routes>
+    <Suspense fallback={<CargaPagina/>}><Routes>
       <Route path="/iniciarSesion" element={<IniciarSesion/>}/>
       <Route path="/registrarse" element={<Registrarse/>}/>
       <Route path="/recuperar-clave" element={<RecuperarContrasena/>}/>
@@ -141,11 +151,12 @@ export default function App() {
             : <button type="button" onClick={() => pedirLogin()} className={`${enlaceBase} ml-auto border-transparent text-slate-600 hover:text-primary-700`}><LogIn size={19}/>Iniciar sesión</button>}
         </nav></header>
         {usuarioId && <ActividadPostulacionesIA key={usuarioId}/>}
-        <main><Routes>
+        <main><Suspense fallback={<CargaPagina/>}><Routes>
           <Route path="empleos" element={<Empleos onSolicitarLogin={pedirLogin}/>}/>
           <Route path="recomendaciones" element={acceso(<Recomendaciones usuarioId={usuarioId} onSolicitarLogin={pedirLogin}/>)}/>
           <Route path="chatbot" element={<Navigate to="/empleos" replace/>}/>
           <Route path="cvs" element={acceso(<Cvs/>)}/>
+          <Route path="postulaciones/configuracion" element={acceso(<ConfiguracionPostulaciones/>)}/>
           <Route path="postulaciones/:seccion" element={acceso(<Postulaciones/>)}/>
           <Route path="postulaciones" element={<Navigate to="/postulaciones/pendientes" replace/>}/>
           <Route path="perfil/datos" element={acceso(<FormDatosPersonales actualizar/>)}/>
@@ -153,10 +164,10 @@ export default function App() {
           <Route path="perfil/seguridad" element={acceso(<CambiarContrasena/>)}/>
           <Route path="" element={<Navigate to="/empleos" replace/>}/>
           <Route path="*" element={<Navigate to="/empleos" replace/>}/>
-        </Routes></main>
-        {usuarioId && chatMontado && <aside aria-hidden={!chatVisible} inert={!chatVisible} className={`fixed inset-y-0 right-0 z-50 w-full border-l border-slate-200 bg-white shadow-2xl transition-transform duration-300 sm:w-[420px] ${chatVisible ? 'translate-x-0' : 'translate-x-full'}`}><Chatbot onCerrar={() => setChatAbierto(false)} peticion={chatPeticion}/></aside>}
+        </Routes></Suspense></main>
+        {usuarioId && chatMontado && <aside aria-hidden={!chatVisible} inert={!chatVisible} className={`fixed inset-y-0 right-0 z-50 w-full border-l border-slate-200 bg-white shadow-2xl transition-transform duration-300 sm:w-[420px] ${chatVisible ? 'translate-x-0' : 'translate-x-full'}`}><Suspense fallback={<CargaPagina chat/>}><Chatbot onCerrar={() => setChatAbierto(false)} peticion={chatPeticion}/></Suspense></aside>}
       </>}/>
-    </Routes>
+    </Routes></Suspense>
     <AvisosGlobales/>
     <ModalAutenticacion abierto={modal.abierto} motivo={modal.motivo} onCerrar={cerrarModal} onExito={cerrarModal}/>
   </>;

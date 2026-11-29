@@ -10,6 +10,7 @@ import {
 } from "lucide-react";
 
 import { obtenerRecomendaciones } from "../services/recomendacionesService";
+import { estadoOfertas, limpiarCacheOfertas } from "../services/postulacionesService";
 import DetalleOferta from "../components/DetalleOferta";
 import AccionesPostulacion from "../components/AccionesPostulacion";
 
@@ -222,6 +223,27 @@ export default function Recomendaciones({
   ] = useState(0);
 
   const [pagina, setPagina] = useState(1);
+  const [exclusiones, setExclusiones] = useState({ ids: [], cargando: true, error: '' });
+  const [mostrarExcluidas, setMostrarExcluidas] = useState(false);
+  const [revisionExclusiones, setRevisionExclusiones] = useState(0);
+
+  useEffect(() => {
+    if (!usuarioId) return;
+    let activo = true;
+    let numero = 0;
+    const cargarExclusiones = async () => {
+      const consulta = ++numero;
+      try {
+        const datos = await estadoOfertas();
+        if (activo && numero === consulta) setExclusiones({ ids: datos.descartadas, cargando: false, error: '' });
+      } catch (err) {
+        if (activo && numero === consulta) setExclusiones((previo) => ({ ...previo, cargando: false, error: err.message || 'No se pudieron consultar las exclusiones.' }));
+      }
+    };
+    cargarExclusiones();
+    window.addEventListener('recursiva:ofertas-actualizadas', cargarExclusiones);
+    return () => { activo = false; window.removeEventListener('recursiva:ofertas-actualizadas', cargarExclusiones); };
+  }, [usuarioId, revisionExclusiones]);
 
   const [
     ofertaSeleccionada,
@@ -295,15 +317,19 @@ export default function Recomendaciones({
   // ESTADISTICAS
   // ==================================================
 
-  const totalOportunidades = recomendaciones.length;
+  const idsExcluidas = new Set(exclusiones.ids);
+  const esExcluida = (empleo) => idsExcluidas.has(empleo.empleoId ?? empleo.id);
+  const activas = recomendaciones.filter((empleo) => !esExcluida(empleo));
+  const descartadas = recomendaciones.filter(esExcluida);
+  const totalOportunidades = activas.length;
 
-  const mejorCoincidencia = recomendaciones.reduce(
+  const mejorCoincidencia = activas.reduce(
     (maximo, empleo) =>
       Math.max(maximo, porcentajeDe(empleo)),
     0
   );
 
-  const altaCompatibilidad = recomendaciones.filter(
+  const altaCompatibilidad = activas.filter(
     (empleo) => porcentajeDe(empleo) >= 80
   ).length;
 
@@ -312,7 +338,7 @@ export default function Recomendaciones({
   // FILTRADO Y ORDENAMIENTO
   // ==================================================
 
-  const filtradas = recomendaciones
+  const filtradas = (mostrarExcluidas ? descartadas : activas)
     .filter(
       (empleo) =>
         porcentajeDe(empleo) >= compatibilidadMinima
@@ -384,9 +410,11 @@ export default function Recomendaciones({
           mx-auto px-4 sm:px-6"
       >
 
+        {exclusiones.error && <div role="alert" className="my-3 rounded-xl border border-red-200 bg-red-50 p-3 text-sm text-red-800">No se pudo verificar qué ofertas excluiste. <button type="button" className="font-semibold underline cursor-pointer" onClick={() => { limpiarCacheOfertas(); setRevisionExclusiones((n) => n + 1); }}>Reintentar</button></div>}
+        {exclusiones.cargando && <p role="status" className="my-3 text-sm text-slate-600">Consultando tus preferencias de ofertas…</p>}
         {/* INDICADORES SUPERIORES */}
 
-        {!cargando && !error && (
+        {!cargando && !error && !exclusiones.cargando && !exclusiones.error && (
           <div
             className="grid grid-cols-1 sm:grid-cols-3
               gap-3 mt-4 mb-3"
@@ -484,6 +512,11 @@ export default function Recomendaciones({
         </div>
 
 
+        <div className="mb-4 flex flex-wrap items-center gap-2" aria-label="Vista de recomendaciones">
+          <button type="button" aria-pressed={!mostrarExcluidas} onClick={() => { setMostrarExcluidas(false); setPagina(1); }} className={`rounded-lg border px-3 py-2 text-xs font-semibold cursor-pointer ${!mostrarExcluidas ? 'border-primary-600 bg-primary-600 text-white' : 'border-primary-200 bg-white text-primary-700 hover:bg-primary-50'}`}>Recomendaciones ({activas.length})</button>
+          <button type="button" aria-pressed={mostrarExcluidas} onClick={() => { setMostrarExcluidas(true); setPagina(1); setCompatibilidadMinima(0); }} className={`rounded-lg border px-3 py-2 text-xs font-semibold cursor-pointer ${mostrarExcluidas ? 'border-rose-700 bg-rose-700 text-white' : 'border-rose-200 bg-rose-50 text-rose-700 hover:bg-rose-100'}`}>No me interesan ({descartadas.length})</button>
+          {mostrarExcluidas && <p className="text-xs text-slate-600">Estas ofertas no serán seleccionadas por el agente. Usá «Volver a incluir» para recuperarlas.</p>}
+        </div>
         {/* LISTADO DE RECOMENDACIONES */}
 
         <section>
@@ -498,7 +531,7 @@ export default function Recomendaciones({
                 className="text-xl font-bold
                   tracking-tight text-slate-900"
               >
-                Oportunidades para vos
+                {mostrarExcluidas ? "Ofertas que no me interesan" : "Oportunidades para vos"}
               </h2>
 
               <p className="text-xs text-slate-500 mt-1">
@@ -540,7 +573,7 @@ export default function Recomendaciones({
 
           {/* SIN RESULTADOS */}
 
-          {!cargando && !error && filtradas.length === 0 && (
+          {!cargando && !error && !exclusiones.cargando && !exclusiones.error && filtradas.length === 0 && (
             <div
               className="bg-white border border-slate-200
                 rounded-xl p-10 text-center"
@@ -549,11 +582,11 @@ export default function Recomendaciones({
                 className="text-lg font-semibold
                   text-slate-900"
               >
-                No encontramos recomendaciones con ese porcentaje
+                {mostrarExcluidas ? "No hay ofertas excluidas con este filtro" : "No encontramos recomendaciones con ese porcentaje"}
               </h3>
 
               <p className="text-sm text-slate-500 mt-2">
-                Probá seleccionando una compatibilidad mínima menor.
+                {mostrarExcluidas ? "Las ofertas que marques como No me interesa aparecerán aquí mientras sigan disponibles." : "Probá seleccionando una compatibilidad mínima menor."}
               </p>
             </div>
           )}
@@ -561,7 +594,7 @@ export default function Recomendaciones({
 
           {/* GRILLA DE TARJETAS */}
 
-          {!cargando && !error && (
+          {!cargando && !error && !exclusiones.cargando && !exclusiones.error && (
             <div
               className="grid grid-cols-1 sm:grid-cols-2
                 lg:grid-cols-3 xl:grid-cols-4
@@ -798,6 +831,7 @@ export default function Recomendaciones({
                         <AccionesPostulacion
                           empleo={empleo}
                           onSolicitarLogin={onSolicitarLogin}
+                          mostrarDescarteSiempre
                         />
                       </div>
 
@@ -813,7 +847,7 @@ export default function Recomendaciones({
 
           {/* PAGINACION */}
 
-          {!cargando && !error && totalPaginas > 1 && (
+          {!cargando && !error && !exclusiones.cargando && !exclusiones.error && totalPaginas > 1 && (
             <nav
               aria-label="Paginación de recomendaciones"
               className="flex items-center justify-center

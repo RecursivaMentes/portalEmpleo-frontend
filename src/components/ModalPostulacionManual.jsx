@@ -52,9 +52,9 @@ export default function ModalPostulacionManual({ empleo, onCerrar, onExito }) {
     setConfirmando(false);
     setEnviando(true); setError('');
     try {
-      await postularManualmente(empleo.empleoId || empleo.id, cvId, presentacion);
+      const resultado = await postularManualmente(empleo.empleoId || empleo.id, cvId, presentacion);
       avisar('Tu postulación se envió correctamente.');
-      onExito();
+      onExito(resultado);
     } catch (err) { setError(err.message); }
     finally { setEnviando(false); }
   }

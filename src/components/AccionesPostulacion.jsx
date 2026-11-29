@@ -1,18 +1,26 @@
 import { useEffect, useRef, useState } from 'react';
+import { useNavigate } from 'react-router-dom';
 import { ChevronDown, BookmarkPlus, LoaderCircle, Sparkles, FilePenLine } from 'lucide-react';
 import { agregarPendiente, avisar, estadoOfertas, solicitarPostulacionIA, descartarOferta, restaurarOferta, validarDisponibilidadManual, verSeguimientoIA, notificarCambioOfertas } from '../services/postulacionesService';
 import { obtenerUsuarioIdActual } from '../services/usuariosService';
 import ModalPostulacionManual from './ModalPostulacionManual';
 import ConfirmacionAccion from './ConfirmacionAccion';
 
-export default function AccionesPostulacion({ empleo, onSolicitarLogin }) {
+export default function AccionesPostulacion({ empleo, onSolicitarLogin, mostrarDescarteSiempre = false }) {
   const empleoId = empleo?.empleoId || empleo?.id;
   const [abierto, setAbierto] = useState(false);
   const [manual, setManual] = useState(false);
   const [confirmandoIA, setConfirmandoIA] = useState(false);
   const [guardando, setGuardando] = useState(false);
   const [preparandoIA, setPreparandoIA] = useState(false);
-  const [postulado, setPostulado] = useState(false);
+  const navegar = useNavigate();
+  const [postulacionId, setPostulacionId] = useState(null);
+  const postulado = !!postulacionId;
+  function revisarTrabajo(p) {
+    if (['PendienteAprobacion', 'PendienteAprobacionCv'].includes(p.estado))
+      navegar(`/postulaciones/aprobaciones?preparacion=${encodeURIComponent(p.id)}`);
+    else verSeguimientoIA(p.id);
+  }
   const [trabajo, setTrabajo] = useState(null);
   const [verificandoManual, setVerificandoManual] = useState(false);
   const [guardado, setGuardado] = useState(false);
@@ -32,14 +40,14 @@ export default function AccionesPostulacion({ empleo, onSolicitarLogin }) {
       if (!usuarioId || !empleoId) {
         Promise.resolve().then(() => {
           if (!activo || numero !== consulta) return;
-          setPostulado(false); setGuardado(false); setVerificado(false); setTrabajo(null);
+          setPostulacionId(null); setGuardado(false); setVerificado(false); setTrabajo(null);
           setDescartada(false); setDescartesVerificados(false);
         });
         return;
       }
       estadoOfertas().then(({ realizadas, guardadas, completo, descartadas, descartesVerificados: verificados, trabajos, trabajosVerificados, realizadasVerificadas, guardadasVerificadas }) => {
         if (!activo || numero !== consulta) return;
-        if (realizadasVerificadas) setPostulado(realizadas.some((p) => p.empleoId === empleoId));
+        if (realizadasVerificadas) setPostulacionId(realizadas.find((p) => p.empleoId === empleoId)?.id || null);
         if (guardadasVerificadas) setGuardado(guardadas.some((p) => p.empleoId === empleoId));
         if (trabajosVerificados) setTrabajo(trabajos.find((p) => p.empleoId === empleoId) || null);
         setVerificado(completo);
@@ -95,7 +103,7 @@ export default function AccionesPostulacion({ empleo, onSolicitarLogin }) {
   function ia() {
     setAbierto(false);
     if (necesitaSesion() || preparandoIA || actualizandoDescarte) return;
-    if (trabajo) { verSeguimientoIA(trabajo.id); return; }
+    if (trabajo) { revisarTrabajo(trabajo); return; }
     setConfirmandoIA(true);
   }
 
@@ -106,7 +114,7 @@ export default function AccionesPostulacion({ empleo, onSolicitarLogin }) {
       const resultado = await solicitarPostulacionIA(empleoId);
       switch (resultado?.estado) {
         case 'Enviada':
-          setPostulado(true); setGuardado(false); setTrabajo(null);
+          setPostulacionId(resultado.postulacionId || null); setGuardado(false); setTrabajo(null);
           avisar('Tu postulación se envió correctamente.'); break;
         case 'PendienteAprobacionCv':
           setTrabajo(resultado); avisar('Revisá los cambios del CV antes de continuar.'); break;
@@ -142,7 +150,7 @@ export default function AccionesPostulacion({ empleo, onSolicitarLogin }) {
 
   if (!empleoId) return null;
   return <div className="mt-2 space-y-2">
-    {postulado ? <p className="flex w-full items-center justify-center rounded-lg bg-emerald-50 px-3 py-1.5 text-xs font-semibold text-emerald-700">Ya te postulaste</p> : trabajo ? <button type="button" onClick={() => verSeguimientoIA(trabajo.id)} className="flex w-full items-center justify-center gap-2 rounded-xl bg-violet-50 px-3 py-2 text-xs font-semibold text-violet-700 hover:bg-violet-100 cursor-pointer">{['PendienteAprobacion', 'PendienteAprobacionCv'].includes(trabajo.estado) ? 'Revisar preparación' : <><LoaderCircle size={15} className="animate-spin"/>IA preparando postulación</>}</button> : <div className="relative" ref={ref}>
+    {postulado ? <div className="space-y-1"><p className="flex w-full items-center justify-center rounded-lg bg-emerald-50 px-3 py-1.5 text-xs font-semibold text-emerald-700">Ya te postulaste</p><button type="button" onClick={() => navegar(`/postulaciones/realizadas?postulacion=${encodeURIComponent(postulacionId)}`)} className="w-full rounded-lg bg-primary-600 px-3 py-2 text-xs font-semibold text-white hover:bg-primary-700 cursor-pointer">Ver postulación</button></div> : trabajo ? <button type="button" onClick={() => revisarTrabajo(trabajo)} className="flex w-full items-center justify-center gap-2 rounded-xl bg-violet-50 px-3 py-2 text-xs font-semibold text-violet-700 hover:bg-violet-100 cursor-pointer">{['PendienteAprobacion', 'PendienteAprobacionCv'].includes(trabajo.estado) ? 'Revisar preparación' : <><LoaderCircle size={15} className="animate-spin"/>IA preparando postulación</>}</button> : <div className="relative" ref={ref}>
       <button type="button" disabled={guardando || preparandoIA || actualizandoDescarte || verificandoManual || (!!usuarioId && !verificado)} aria-expanded={abierto} aria-haspopup="menu" onClick={() => setAbierto((x) => !x)} className="flex w-full items-center justify-center gap-2 rounded-xl bg-primary-600 px-4 py-2.5 text-sm font-semibold text-white hover:bg-primary-700 disabled:opacity-60 cursor-pointer">{preparandoIA ? <><LoaderCircle size={17} className="animate-spin"/>Preparando con IA...</> : <>Postular ahora <ChevronDown size={17}/></>}</button>
       {abierto && <div role="menu" className="absolute right-0 top-full z-30 mt-1 w-full min-w-52 rounded-xl border border-slate-200 bg-white p-1 shadow-xl">
         <button role="menuitem" onClick={abrirManual} className="flex w-full items-center gap-2 rounded-lg bg-primary-50 px-3 py-2 text-left text-sm font-semibold text-primary-700 hover:bg-primary-100 transition-colors cursor-pointer"><FilePenLine size={16} />Postular manualmente</button>
@@ -150,14 +158,14 @@ export default function AccionesPostulacion({ empleo, onSolicitarLogin }) {
       </div>}
     </div>}
     {!postulado && <button type="button" disabled={guardando || guardado || preparandoIA || actualizandoDescarte || !!trabajo || (!!usuarioId && !verificado)} onClick={guardar} className="flex w-full items-center justify-center gap-2 rounded-xl border border-slate-200 bg-white px-4 py-2.5 text-sm font-medium text-slate-700 hover:bg-slate-50 disabled:opacity-60 cursor-pointer">{guardando ? <LoaderCircle size={16} className="animate-spin"/> : <BookmarkPlus size={16}/>} {guardado ? 'Pendiente de postulación' : 'Postularme después'}</button>}
-    {usuarioId && !postulado && descartesVerificados && <div className="flex flex-wrap items-center justify-between gap-2">
-      {descartada && <span className="text-xs text-slate-500">Excluida del agente</span>}
-      <button type="button" disabled={actualizandoDescarte || guardando || preparandoIA || !!trabajo} onClick={() => descartada ? cambiarDescarte() : setConfirmandoDescarte(true)} className="inline-flex items-center gap-1 text-xs font-medium text-slate-600 hover:text-primary-700 hover:underline disabled:opacity-50 cursor-pointer">{actualizandoDescarte && <LoaderCircle size={14} className="animate-spin"/>}{descartada ? 'Volver a incluir en el agente' : 'No me interesa'}</button>
+    {usuarioId && (!postulado || mostrarDescarteSiempre) && descartesVerificados && <div className="flex flex-wrap items-center justify-between gap-2">
+      {descartada && !mostrarDescarteSiempre && <span className="rounded-md bg-slate-100 px-2 py-1 text-[11px] font-medium text-slate-600">Oculta de recomendaciones</span>}
+      <button type="button" disabled={actualizandoDescarte || guardando || preparandoIA || !!trabajo} onClick={() => descartada ? cambiarDescarte() : setConfirmandoDescarte(true)} className={`inline-flex items-center justify-center gap-1 rounded-lg border px-2 py-1 text-xs font-semibold transition-colors disabled:opacity-50 disabled:cursor-not-allowed cursor-pointer ${descartada ? 'border-emerald-300 bg-emerald-50 text-emerald-800 hover:bg-emerald-100' : 'border-rose-200 bg-rose-50 text-rose-700 hover:bg-rose-100'}`}>{actualizandoDescarte && <LoaderCircle size={14} className="animate-spin"/>}{descartada ? 'Volver a incluir' : 'No me interesa'}</button>
     </div>}
-    {usuarioId && !postulado && verificado && !descartesVerificados && <p className="text-xs text-slate-500">No se pudo consultar si la oferta está excluida del agente.</p>}
-    <ConfirmacionAccion abierto={confirmandoDescarte} titulo="No me interesa esta oferta" mensaje="La oferta se quitará de pendientes si estaba guardada y el agente no volverá a seleccionarla. Podés revertirlo desde Postulaciones o desde esta oferta." confirmar="Excluir del agente" ocupado={actualizandoDescarte} onConfirmar={cambiarDescarte} onCancelar={() => setConfirmandoDescarte(false)}/>
+    {usuarioId && (!postulado || mostrarDescarteSiempre) && verificado && !descartesVerificados && <p className="text-xs text-slate-500">No se pudo consultar si la oferta está excluida del agente.</p>}
+    <ConfirmacionAccion abierto={confirmandoDescarte} titulo="No me interesa esta oferta" mensaje="La oferta dejará de aparecer en Recomendaciones y se quitará de pendientes si estaba guardada. El agente no la seleccionará hasta que elijas Volver a incluir." confirmar="No me interesa" peligro ocupado={actualizandoDescarte} onConfirmar={cambiarDescarte} onCancelar={() => setConfirmandoDescarte(false)}/>
     {preparandoIA && <p role="status" className="text-sm text-primary-700">Solicitando preparación de postulación con IA...</p>}
     {!verificado && usuarioId && <p className="text-xs text-slate-500">El estado previo de la oferta no se pudo verificar completamente.</p>}
     <ConfirmacionAccion abierto={confirmandoIA} titulo="Preparación con IA" mensaje="¿Querés que la IA prepare una postulación para esta oferta? Según el modo configurado, podría enviarse automáticamente." confirmar="Solicitar preparación" onConfirmar={ejecutarIA} onCancelar={() => setConfirmandoIA(false)}/>
-    {manual && <ModalPostulacionManual empleo={empleo} onCerrar={() => setManual(false)} onExito={() => { setManual(false); setPostulado(true); setGuardado(false); setTrabajo(null); }}/>}</div>;
+    {manual && <ModalPostulacionManual empleo={empleo} onCerrar={() => setManual(false)} onExito={(resultado) => { setManual(false); setPostulacionId(resultado?.id || null); setGuardado(false); setTrabajo(null); }}/>}</div>;
 }
