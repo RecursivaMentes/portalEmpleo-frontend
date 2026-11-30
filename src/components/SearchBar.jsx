@@ -2,6 +2,7 @@ export default function SearchBar({
   filtros,
   onChange,
   onBuscar,
+  onLimpiar,
 }) {
   function actualizar(event) {
     const { name, value } = event.target;
@@ -18,13 +19,9 @@ export default function SearchBar({
   }
 
   function limpiar() {
-    onChange({
-      busqueda: "",
-      ubicacion: "",
-      modalidad: "",
-      salarioMin: "",
-      orden: "fecha_desc",
-    });
+    const vacios = { busqueda: '', ubicacion: '', modalidad: '', tipoContrato: '', salarioMin: '', orden: 'fecha_desc' };
+    onChange(vacios);
+    onLimpiar?.(vacios);
   }
 
   const campo =
@@ -50,7 +47,7 @@ export default function SearchBar({
       </div>
 
       {/* Filtros compactos */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
+      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3">
 
         <input
           type="text"
@@ -72,6 +69,15 @@ export default function SearchBar({
           <option value="Remoto">Remoto</option>
           <option value="Presencial">Presencial</option>
           <option value="Hibrido">Híbrido</option>
+        </select>
+
+        <select name="tipoContrato" value={filtros.tipoContrato || ''} onChange={actualizar} aria-label="Tipo de contrato" className={campo}>
+          <option value="">Todos los contratos</option>
+          <option value="TiempoCompleto">Tiempo completo</option>
+          <option value="MedioTiempo">Medio tiempo</option>
+          <option value="Temporal">Temporal</option>
+          <option value="Pasantia">Pasantía</option>
+          <option value="Freelance">Freelance</option>
         </select>
 
         <input

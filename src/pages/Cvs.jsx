@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { useSearchParams } from "react-router-dom";
-import { FileText, LoaderCircle, Download, Plus, X, Pencil, Trash2, Upload, Sparkles, Eye } from "lucide-react";
+import { FileText, LoaderCircle, Download, Plus, X, Pencil, Trash2, Upload, Sparkles, Eye, Bot } from "lucide-react";
 import { obtenerCvs, obtenerCv, obtenerVistaPreviaCv, descargarCv, descargarArchivoCv, crearCv, actualizarCv, eliminarCv, subirCv, generarCvIA } from "../services/cvsService";
 import { obtenerMensajeErrorCv, obtenerMensajeErrorDescargaCv } from "../services/cvErrors";
 import ImportarCvPerfil from "../components/ImportarCvPerfil";
@@ -14,6 +14,8 @@ const formularioVacio = {
 const formularioIAVacio = {
   titulo: "",
   puestoObjetivo: "",
+  contextoOferta: "",
+  indicaciones: "",
   esPrincipal: false,
 };
 
@@ -291,6 +293,11 @@ export default function Cvs() {
     setTextoRecuperadoIA("");
     if (generando) return;
 
+    if (![datosIA.puestoObjetivo, datosIA.contextoOferta, datosIA.indicaciones].some(valor => valor.trim())) {
+      setErrorIA("Completá al menos el puesto objetivo, la descripción de la oferta o las indicaciones para la IA.");
+      return;
+    }
+
     if (datosIA.puestoObjetivo.length > 200) {
       setErrorIA(
         "El puesto objetivo no puede superar los 200 caracteres."
@@ -304,6 +311,8 @@ export default function Cvs() {
       await generarCvIA({
         titulo: datosIA.titulo.trim() || null,
         puestoObjetivo: datosIA.puestoObjetivo.trim() || null,
+        contextoOferta: datosIA.contextoOferta.trim() || null,
+        indicaciones: datosIA.indicaciones.trim() || null,
         esPrincipal: datosIA.esPrincipal,
       });
 
@@ -480,25 +489,23 @@ export default function Cvs() {
                     key={cv.id}
                     className="rounded-xl border border-slate-200 bg-white p-4 shadow-sm"
                   >
-                    <div className="flex h-full flex-col gap-3">
+                    <div className="flex h-full flex-col gap-2">
                       <div className="flex items-start gap-2">
-                        <FileText size={21} className="mt-0.5 shrink-0 text-primary-600"/>
-                        <div className="min-w-0 flex-1">
-                          <h3 title={cv.titulo} className="line-clamp-2 min-h-[2.75rem] break-words text-sm font-semibold leading-snug text-slate-900">{cv.titulo}</h3>
-                          <div className="flex min-h-[1.5rem] items-center gap-2">
-                            {cv.esPrincipal && <span className="rounded-full bg-primary-100 px-2 py-0.5 text-[11px] font-semibold text-primary-700">CV principal</span>}
-                          </div>
-                          <p className="mt-1 text-xs text-slate-500">{cv.tieneArchivo ? 'Contiene un archivo adjunto' : 'CV sin archivo adjunto'}</p>
-                        </div>
+                        <FileText size={20} className="mt-0.5 shrink-0 text-primary-600"/>
+                        <h3 title={cv.titulo} className="min-w-0 flex-1 break-words text-sm font-semibold leading-snug text-slate-900">{cv.titulo}</h3>
+                        <button type="button" onClick={() => handleDescargar(cv)} title="Descargar PDF" aria-label={`Descargar PDF de ${cv.titulo}`} className="accion-secundaria inline-flex shrink-0 cursor-pointer items-center gap-1 rounded-md px-2 py-1 text-xs"><Download size={14}/>PDF</button>
                       </div>
-                      <div className="acciones-cv mt-auto grid grid-cols-2 gap-1.5">
+                      <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-slate-500">
+                        {cv.esPrincipal && <span className="rounded-full bg-primary-100 px-2 py-0.5 text-[11px] font-semibold text-primary-700">CV principal</span>}
+                        <span>{cv.tieneArchivo ? 'Con archivo adjunto' : 'Sin archivo adjunto'}</span>
+                        <button type="button" onClick={() => handleVistaPrevia(cv)} disabled={cargandoVistaPrevia} className="accion-enlace inline-flex cursor-pointer items-center gap-1 rounded px-1 py-0.5 text-[11px] disabled:cursor-not-allowed"><Eye size={13}/>Vista previa</button>
+                        {cv.tieneArchivo && <button type="button" onClick={() => handleDescargarOriginal(cv)} className="accion-enlace inline-flex cursor-pointer items-center gap-1 rounded px-1 py-0.5 text-[11px]"><Download size={13}/>Original</button>}
+                      </div>
+                      <div className="acciones-cv mt-auto grid grid-cols-2 gap-1.5 pt-1">
                         <button type="button" onClick={() => handleEditar(cv)} className="accion-principal cv-accion"><Pencil size={15}/>Editar</button>
-                        <button type="button" onClick={() => handleModificarConChat(cv)} title="Modificar con el Chatbot" className="accion-ia-principal borde-ia cv-accion"><Sparkles size={15}/>Editar con IA</button>
-                        <button type="button" onClick={() => handleVistaPrevia(cv)} disabled={cargandoVistaPrevia} className="accion-enlace cv-accion"><Eye size={15}/>Vista previa</button>
-                        <button type="button" onClick={() => handleDescargar(cv)} className="accion-secundaria cv-accion"><Download size={15}/>Descargar PDF</button>
+                        <button type="button" onClick={() => handleModificarConChat(cv)} title="Modificar con el Chatbot" className="accion-ia-principal borde-ia cv-accion"><Bot size={15}/>Editar con Chatbot</button>
                         <button type="button" onClick={() => setCvParaImportar({ id: cv.id, titulo: cv.titulo })} title="Extraer datos del CV y revisar cuáles agregar al perfil laboral" className="accion-ia-secundaria borde-ia cv-accion"><Sparkles size={15}/>Importar datos</button>
                         <button type="button" onClick={() => handleEliminar(cv)} className="accion-peligro cv-accion"><Trash2 size={15}/>Eliminar</button>
-                        {cvs.some(item => item.tieneArchivo) && (cv.tieneArchivo ? <button type="button" onClick={() => handleDescargarOriginal(cv)} className="accion-enlace cv-accion col-span-2"><Download size={15}/>Descargar original</button> : <div aria-hidden="true" className="cv-accion col-span-2"/>)}
                       </div>
                     </div>
                   </div>
@@ -674,7 +681,7 @@ export default function Cvs() {
                 onChange={(e) =>
                   setArchivoCv(e.target.files?.[0] || null)
                 }
-                className="block w-full text-sm text-slate-600"
+                className="block w-full cursor-pointer rounded-lg border border-slate-200 bg-slate-50 p-1.5 text-sm text-slate-600 file:mr-3 file:cursor-pointer file:rounded-md file:border file:border-primary-200 file:bg-primary-50 file:px-3 file:py-2 file:font-semibold file:text-primary-700 hover:file:bg-primary-100 focus-visible:outline-2 focus-visible:outline-primary-500"
               />
             </div>
 
@@ -738,9 +745,7 @@ export default function Cvs() {
             </div>
 
             <p className="text-sm text-slate-600">
-              El asistente utilizará la información de tu perfil
-              laboral para redactar un currículum orientado al
-              puesto que elijas.
+              La IA adaptará tu currículum al puesto, los requisitos de la oferta y tus indicaciones, utilizando únicamente los datos reales de tu perfil laboral. Completá al menos uno de esos tres campos.
             </p>
 
             <div>
@@ -788,6 +793,26 @@ export default function Cvs() {
                   })
                 }
               />
+            </div>
+
+            <div>
+              <label htmlFor="contextoOfertaIA" className="mb-1.5 block text-sm font-semibold text-slate-800">
+                Descripción y requisitos de la oferta (opcional)
+              </label>
+              <textarea id="contextoOfertaIA" rows={4} maxLength={3000} className={`${inputClase} min-h-[7rem] resize-y`} value={datosIA.contextoOferta}
+                onChange={(e) => setDatosIA(prev => ({ ...prev, contextoOferta: e.target.value }))}
+                placeholder="Pegá la descripción del empleo y sus requisitos, o explicá a qué tipo de empresa querés postularte." />
+              <p className="mt-1 text-xs text-slate-500">{datosIA.contextoOferta.length}/3000 caracteres. Los requisitos no se agregarán como habilidades si no están en tu perfil.</p>
+            </div>
+
+            <div>
+              <label htmlFor="indicacionesIA" className="mb-1.5 block text-sm font-semibold text-slate-800">
+                Indicaciones para la IA (opcional)
+              </label>
+              <textarea id="indicacionesIA" rows={3} maxLength={1000} className={`${inputClase} min-h-[5.5rem] resize-y`} value={datosIA.indicaciones}
+                onChange={(e) => setDatosIA(prev => ({ ...prev, indicaciones: e.target.value }))}
+                placeholder="Ej.: destacá mi experiencia con APIs y PostgreSQL, priorizá los proyectos relevantes y usá una redacción concisa." />
+              <p className="mt-1 text-xs text-slate-500">{datosIA.indicaciones.length}/1000 caracteres.</p>
             </div>
 
             <label className="flex items-center gap-2 text-sm text-slate-700">

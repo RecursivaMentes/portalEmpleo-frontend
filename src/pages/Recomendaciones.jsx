@@ -803,8 +803,7 @@ export default function Recomendaciones({
                     {/* BOTONES DE ACCION */}
 
                     <div
-                      className="mt-auto pt-2
-                        flex flex-col gap-1"
+                      className="acciones-oferta mt-auto flex flex-col gap-1.5 pt-3"
                     >
 
                       <button
@@ -812,7 +811,7 @@ export default function Recomendaciones({
                         onClick={() =>
                           setOfertaSeleccionada(empleo)
                         }
-                        className="accion-enlace inline-flex w-full
+                        className="accion-informativa inline-flex w-full
                           items-center justify-center gap-2
                           rounded-lg bg-primary-50
                           hover:bg-primary-100 text-primary-700
@@ -828,12 +827,7 @@ export default function Recomendaciones({
 
 
                       <div
-                        className="text-[12px]
-                          [&_button]:!text-[12px]
-                          [&_button]:!py-1.5
-                          [&_button]:!px-2
-                          [&_button]:!min-h-0
-                          [&_button]:!h-auto"
+                        className="text-xs"
                       >
                         <AccionesPostulacion
                           empleo={empleo}

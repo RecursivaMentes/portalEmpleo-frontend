@@ -84,7 +84,8 @@ export default function RevisionCvChat({ chatId, propuestaId, onCerrar, onResuel
         {!propuesta && !error && <p role="status" className="flex gap-2 text-sm text-slate-600"><LoaderCircle size={17} className="animate-spin"/> Consultando propuesta…</p>}
         {!propuesta && error && <button type="button" className="accion-secundaria rounded-lg px-3 py-2 text-sm" onClick={() => { setError(''); setIntento(i=>i+1); }}>Reintentar</button>}
         {propuesta && <>
-          {propuesta.estado === 'Pendiente' && vigencia.estado !== 'vigente' && <div role="status" className={`rounded-lg border p-3 text-sm ${vigencia.estado === 'consultando' ? 'border-slate-200 bg-slate-50 text-slate-600' : 'border-amber-200 bg-amber-50 text-amber-900'}`}>
+          {propuesta.estado === 'Pendiente' && vigencia.estado !== 'vigente' && <div role={vigencia.estado === 'consultando' ? 'status' : 'alert'} className={`rounded-xl border-l-4 p-4 text-sm leading-relaxed ${vigencia.estado === 'consultando' ? 'border-slate-300 bg-slate-50 text-slate-600' : 'border-red-600 bg-red-50 text-red-900'}`}>
+            {vigencia.estado !== 'consultando' && <p className="mb-1 text-base font-bold">{vigencia.estado === 'conflicto' ? 'Propuesta desactualizada · No se puede aprobar' : 'No se pudo verificar el CV'}</p>}
             {vigencia.estado === 'consultando' ? 'Comprobando la versión actual del CV…' : vigencia.mensaje}
             {vigencia.estado === 'error' && <button type="button" className="ml-2 cursor-pointer font-semibold underline" onClick={() => {setVigencia({ estado: 'consultando', mensaje: '' }); setError(''); setIntento(i => i+1);}}>Reintentar</button>}
           </div>}

@@ -16,7 +16,7 @@ function TextoAsistente({ contenido }) {
     })}</div>;
 }
 
-const Chatbot=({ onCerrar, peticion })=> {
+const Chatbot=({ onCerrar, peticion, visible = true })=> {
     const [chats, setChats] = useState([]);
     const [chatActivoId, setChatActivoId] = useState(null);
     const [mensajes, setMensajes] = useState([]);
@@ -42,6 +42,23 @@ const Chatbot=({ onCerrar, peticion })=> {
     const nombreChat = c => c.titulo || `Chat del ${formatearFecha(c.fechaInicio)}`;
     const desplegarMensajesFin = useRef(null);
     const inputRef = useRef(null);
+    const chatRef = useRef(null);
+
+    useEffect(() => {
+        if (!visible || revisar || borrar) return;
+        const fuera = e => {
+            if (!(e.target instanceof Node) || chatRef.current?.contains(e.target)) return;
+            onCerrar?.();
+        };
+        document.addEventListener('pointerdown', fuera);
+        return () => document.removeEventListener('pointerdown', fuera);
+    }, [visible, revisar, borrar, onCerrar]);
+
+    useEffect(() => {
+        if (!visible || !chatActivoId || estaCargando || cargandoHistorial || errorHistorial || administrando || panelAbierto || revisar || borrar || editando) return;
+        const frame = requestAnimationFrame(() => inputRef.current?.focus({ preventScroll: true }));
+        return () => cancelAnimationFrame(frame);
+    }, [visible, chatActivoId, estaCargando, cargandoHistorial, errorHistorial, administrando, panelAbierto, revisar, borrar, editando]);
     const peticionAtendida = useRef(null);
 
     //lista de chats al iniciar
@@ -181,12 +198,12 @@ const Chatbot=({ onCerrar, peticion })=> {
     const avatar = <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-gradient-to-br from-primary-500 to-violet-600 text-white"><Bot size={16}/></span>;
 
     return (
-        <div className="relative flex h-full overflow-hidden bg-slate-50">
+        <div ref={chatRef} className="relative flex h-full overflow-hidden bg-slate-50">
             <ConfirmacionAccion abierto={!!borrar} titulo="Eliminar conversación" mensaje="Se eliminarán sus mensajes y propuestas de CV pendientes. Los cambios de CV ya aprobados no se deshacen." confirmar="Eliminar conversación" peligro ocupado={administrando} onConfirmar={confirmarEliminar} onCancelar={() => setBorrar(null)}/>
             {revisar && <RevisionCvChat key={revisar} chatId={chatActivoId} propuestaId={revisar} onCerrar={() => setRevisar(null)} onResuelta={(id, estado) => setPropuestas(prev => prev.map(p => p.id === id ? {...p, estado} : p))}/> }
 
             {/* PANEL IZQUIERDO: LISTA DE CHATS */}
-            <aside className={`${panelAbierto ? 'flex' : 'hidden'} absolute inset-y-0 left-0 z-20 w-72 max-w-[85%] flex-col border-r border-slate-200 bg-white p-4 shadow-xl`}>
+            <aside className={`${panelAbierto ? 'flex' : 'hidden'} absolute inset-y-0 left-0 z-20 w-[22rem] max-w-[92%] flex-col border-r border-slate-200 bg-white p-4 shadow-xl`}>
                 <button disabled={estaCargando || administrando || cargandoLista} onClick={handleCrearNuevoChat} className="accion-principal flex w-full cursor-pointer items-center justify-center gap-2 rounded-xl bg-gradient-to-r from-primary-600 to-accent-600 px-4 py-2.5 text-sm font-semibold text-white shadow-sm transition hover:opacity-90">
                     <Plus size={18}/> Nuevo chat
                 </button>
@@ -202,7 +219,7 @@ const Chatbot=({ onCerrar, peticion })=> {
                         <li key={c.id} className="rounded-xl border border-transparent hover:border-slate-200">
                             {editando === c.id ? <form onSubmit={guardarTitulo} className="space-y-2 p-2"><input autoFocus maxLength={100} value={titulo} onChange={e=>setTitulo(e.target.value)} aria-label="Título de la conversación" className="w-full rounded-lg border border-slate-300 p-2 text-xs"/><div className="flex gap-2"><button type="submit" disabled={administrando || !titulo.trim()} className="accion-principal rounded-lg px-2 py-1 text-xs">Guardar</button><button type="button" disabled={administrando} onClick={()=>setEditando(null)} className="accion-informativa rounded-lg px-2 py-1 text-xs">Volver</button></div></form> : <div className="flex items-center gap-1">
                             <button disabled={estaCargando || administrando} onClick={() => seleccionarChat(c.id)} className={`flex min-w-0 flex-1 cursor-pointer items-center gap-2 rounded-xl px-2 py-2.5 text-left text-xs transition ${chatActivoId === c.id ? 'bg-primary-50 font-semibold text-primary-700' : 'text-slate-600 hover:bg-slate-100'}`}>
-                                <MessageSquare size={15} className="shrink-0"/><span className="truncate" title={nombreChat(c)}>{nombreChat(c)}</span>
+                                <MessageSquare size={15} className="shrink-0"/><span className="min-w-0 flex-1 break-words line-clamp-2" title={nombreChat(c)}>{nombreChat(c)}</span>
                             </button>
                             <button type="button" disabled={estaCargando || administrando} onClick={()=>{setEditando(c.id);setTitulo(nombreChat(c));}} aria-label={`Renombrar ${nombreChat(c)}`} title="Renombrar" className="cursor-pointer rounded p-1 text-slate-500 hover:bg-slate-100 disabled:cursor-not-allowed disabled:opacity-50"><Pencil size={14}/></button>
                             <button type="button" disabled={estaCargando || administrando} onClick={()=>setBorrar(c.id)} aria-label={`Eliminar ${nombreChat(c)}`} title="Eliminar" className="cursor-pointer rounded p-1 text-red-600 hover:bg-red-50 disabled:cursor-not-allowed disabled:opacity-50"><Trash2 size={14}/></button>

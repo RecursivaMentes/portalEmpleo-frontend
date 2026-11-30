@@ -87,24 +87,27 @@
 /* Misma identidad IA, dos niveles de énfasis. El borde incluye acentos fríos y cálidos. */
 .accion-ia-principal, .borde-ia.accion-ia-principal {
   border: 1px solid transparent;
-  background: linear-gradient(115deg,#4338ca,#6d28d9 70%,#7e22ce) padding-box,
-              linear-gradient(110deg,#38bdf8,#818cf8 33%,#a78bfa 65%,#e879f9) border-box;
+  background: linear-gradient(115deg,#3730a3 0%,#4f46e5 25%,#6d28d9 58%,#86198f 100%) padding-box,
+              conic-gradient(from var(--angulo-ia), #38bdf8, #818cf8, #c084fc, #f472b6, #38bdf8) border-box;
+  box-shadow: 0 0 7px #a78bfa55, 0 2px 4px #4338ca20;
   color: white;
 }
 .accion-ia-principal:hover:not(:disabled), .borde-ia.accion-ia-principal:hover:not(:disabled) {
-  background: linear-gradient(115deg,#3730a3,#5b21b6 70%,#6b21a8) padding-box,
-              linear-gradient(110deg,#38bdf8,#818cf8,#c084fc,#e879f9) border-box;
-  box-shadow: 0 2px 8px #7c3aed26;
+  background: linear-gradient(115deg,#3730a3,#4f46e5 30%,#6d28d9 62%,#86198f) padding-box,
+              conic-gradient(from var(--angulo-ia), #38bdf8, #818cf8, #c084fc, #f472b6, #38bdf8) border-box;
+  box-shadow: 0 0 11px #a78bfa88, 0 2px 5px #4338ca30;
 }
 .accion-ia-secundaria, .borde-ia.accion-ia-secundaria {
   border: 1px solid transparent;
-  background: linear-gradient(110deg,#f8fafc,#faf5ff 68%,#fdf4ff) padding-box,
-              linear-gradient(110deg,#a5d8f5,#a5b4fc 33%,#c4b5fd 65%,#f0abfc) border-box;
+  background: linear-gradient(110deg,#eff6ff,#f5f3ff 45%,#faf5ff 70%,#fdf2f8) padding-box,
+              conic-gradient(from var(--angulo-ia), #38bdf8, #818cf8, #c084fc, #f472b6, #38bdf8) border-box;
+  box-shadow: 0 0 5px #a78bfa35;
   color: #5b21b6;
 }
 .accion-ia-secundaria:hover:not(:disabled), .borde-ia.accion-ia-secundaria:hover:not(:disabled) {
-  background: linear-gradient(110deg,#eef2ff,#f3e8ff,#fae8ff) padding-box,
-              linear-gradient(110deg,#38bdf8,#818cf8,#c084fc,#e879f9) border-box;
+  background: linear-gradient(110deg,#dbeafe,#ede9fe 45%,#f3e8ff 70%,#fce7f3) padding-box,
+              conic-gradient(from var(--angulo-ia), #38bdf8, #818cf8, #c084fc, #f472b6, #38bdf8) border-box;
+  box-shadow: 0 0 9px #a78bfa66;
 }
 .accion-ia-principal.accion-ia-icono { border-radius: 9999px; }
 /* Acceso discreto frente a navegación de seguimiento o acción secundaria. */
@@ -122,12 +125,26 @@
 :is(.accion-enlace,.accion-navegacion):disabled { opacity: .5; cursor: not-allowed; }
 /* En Mis CV: edición y gestión antes que las consultas. */
 /* Compact, aligned rows: no content-driven height differences between buttons. */
-.acciones-cv .cv-accion { display: inline-flex; align-items: center; justify-content: center; gap: .35rem; min-width: 0; height: 2.25rem; padding: .25rem .4rem; font-size: .75rem; line-height: 1.15; cursor: pointer; text-align: center; }
+.acciones-cv .cv-accion { display: inline-flex; align-items: center; justify-content: center; gap: .35rem; min-width: 0; min-height: 2.25rem; height: auto; padding: .3rem .4rem; font-size: .75rem; line-height: 1.15; cursor: pointer; text-align: center; }
 .acciones-cv .cv-accion > svg { flex-shrink: 0; }
 .acciones-cv .cv-accion:disabled { cursor: not-allowed; opacity: .5; }
 .acciones-cv div.cv-accion { cursor: default; }
-/* El efecto brillante identifica IA, no otorga jerarquía por sí mismo. */
-.borde-ia.accion-ia-principal, .borde-ia.accion-ia-secundaria { animation: none; box-shadow: none; }
-.borde-ia.accion-ia-principal:hover:not(:disabled), .borde-ia.accion-ia-secundaria:hover:not(:disabled) { box-shadow: none; filter: none; }
+/* Identidad IA compartida: brillo suave y borde multicolor, movimiento solo al interactuar. */
+.borde-ia.accion-ia-principal, .borde-ia.accion-ia-secundaria { animation: none; }
+.borde-ia.accion-ia-principal:hover:not(:disabled), .borde-ia.accion-ia-secundaria:hover:not(:disabled) { animation: giro-borde-ia 3s linear infinite; filter: none; }
+@media (prefers-reduced-motion: reduce) {
+  .borde-ia.accion-ia-principal:hover, .borde-ia.accion-ia-secundaria:hover { animation: none; }
+}
+/* Acciones de ofertas: un único ritmo vertical y jerarquía visible. */
+.acciones-oferta > button, .acciones-oferta .acciones-postulacion > button,
+.acciones-oferta .acciones-postulacion > div > button, .acciones-oferta .estado-postulacion {
+  min-height: 2rem; width: 100%; padding: .375rem .65rem; font-size: .75rem; line-height: 1.25; text-align: center;
+}
+.acciones-oferta > button { border-color: #cbd5e1; }
+.acciones-oferta .accion-navegacion { background: #dbeafe; border-color: #93c5fd; color: #1d4ed8; font-weight: 600; }
+.acciones-oferta .accion-navegacion:hover:not(:disabled) { background: #bfdbfe; }
+.acciones-oferta .estado-postulacion { min-height: 1.5rem; padding: .2rem .5rem; }
+.acciones-oferta .acciones-postulacion { margin-top: 0; }
+.acciones-oferta .accion-peligro { border-color: #fca5a5; }
 :is(.accion-principal,.accion-secundaria,.accion-informativa,.accion-peligro,.accion-peligro-confirmar,.accion-ia-principal,.accion-ia-secundaria,.accion-positiva):focus-visible { outline: 2px solid #6366f1; outline-offset: 2px; }
 :is(.accion-principal,.accion-secundaria,.accion-informativa,.accion-peligro,.accion-peligro-confirmar,.accion-ia-principal,.accion-ia-secundaria,.accion-positiva):disabled { opacity: .5; cursor: not-allowed; }

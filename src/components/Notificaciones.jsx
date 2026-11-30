@@ -3,7 +3,7 @@ import { Bell, CheckCheck, Check, RefreshCw, LoaderCircle, BriefcaseBusiness,
   Target, Sparkles, FileText, UserCircle, Shield, Clock, ArrowRight, MessageCircle, Info, AlertCircle, BellOff, X } from 'lucide-react';
 import { useNavigate } from 'react-router-dom';
 import { misPostulaciones, preparaciones, preparacionActiva, verSeguimientoIA, obtenerPreparacion, avisar } from '../services/postulacionesService';
-import { obtenerEmpleos } from '../services/empleosService';
+import { obtenerEmpleosPorIds } from '../services/empleosService';
 import { obtenerCvs } from '../services/cvsService';
 import { obtenerNotificaciones,
   marcarNotificacionComoLeida, marcarTodasComoLeidas } from '../services/notificacionesService';
@@ -28,7 +28,7 @@ const acciones = new Set(['N03', 'N04']);
 const estadosPost = { N06: 'EnRevision', N07: 'Entrevista', N08: 'Aceptada', N09: 'Rechazada' };
 const grupos = { N01: 'post', N02: 'post', N06: 'post', N07: 'post', N08: 'post', N09: 'post', N03: 'prep', N04: 'prep', N05: 'prep', N10: 'oferta', N12: 'cv', N14: 'cupo' };
 async function consultarVigencia(lista, signal) {
-  const consultas = { post: () => misPostulaciones(signal), prep: () => preparaciones(signal), oferta: () => obtenerEmpleos({}, signal), cv: () => obtenerCvs(), cupo: () => preparacionActiva(signal) };
+  const consultas = { post: () => misPostulaciones(signal), prep: () => preparaciones(signal), oferta: () => obtenerEmpleosPorIds(lista.filter(n => n.evento === 'N10').map(n => n.referenciaId), signal), cv: () => obtenerCvs(), cupo: () => preparacionActiva(signal) };
   const claves = [...new Set(lista.map(n => grupos[n.evento]).filter(Boolean))];
   const respuestas = Object.fromEntries(await Promise.all(claves.map(async clave => {
     try { return [clave, await consultas[clave]()]; } catch { return [clave, undefined]; }
@@ -107,6 +107,28 @@ export default function Notificaciones() {
   const menuRef = useRef(null), campanaRef = useRef(null), consultaRef = useRef(null), accionRef = useRef(null);
   const abiertoRef = useRef(false), montadoRef = useRef(false), consultadoRef = useRef(false);
   const panelId = useId();
+  const panelRef = useRef(null);
+  useEffect(() => {
+    if (!abierto) return;
+    const ubicar = () => {
+      const campana = campanaRef.current, panel = panelRef.current;
+      if (!campana || !panel) return;
+      const margen = 12;
+      const rect = campana.getBoundingClientRect();
+      const ancho = Math.min(384, Math.max(0, document.documentElement.clientWidth - margen * 2));
+      const izquierda = Math.max(margen, Math.min(rect.right - ancho, document.documentElement.clientWidth - ancho - margen));
+      const arriba = Math.max(margen, Math.min(rect.bottom + 8, window.innerHeight - 160));
+      Object.assign(panel.style, { width: `${ancho}px`, left: `${izquierda}px`, top: `${arriba}px`, maxHeight: `${Math.max(0, window.innerHeight - arriba - margen)}px`, visibility: 'visible' });
+    };
+    ubicar();
+    const observador = new ResizeObserver(ubicar);
+    if (campanaRef.current) observador.observe(campanaRef.current);
+    const encabezado = campanaRef.current?.closest('header');
+    if (encabezado) observador.observe(encabezado);
+    window.addEventListener('resize', ubicar);
+    window.addEventListener('scroll', ubicar, true);
+    return () => { observador.disconnect(); window.removeEventListener('resize', ubicar); window.removeEventListener('scroll', ubicar, true); };
+  }, [abierto]);
   const vistosRef = useRef(null);
   const mostrarNuevas = useCallback((datos) => {
     const anteriores = vistosRef.current;
@@ -302,7 +324,7 @@ export default function Notificaciones() {
       {noLeidas > 0 && <span className="absolute right-0.5 top-0.5 flex h-4 min-w-4 items-center justify-center rounded-full bg-red-600 px-1 text-[10px] font-bold text-white ring-2 ring-white">{noLeidas > 99 ? '99+' : noLeidas}</span>}
       {error && noLeidas === 0 && <span className="absolute right-1 top-1 h-2 w-2 rounded-full bg-amber-500 ring-2 ring-white"/>}
     </button>
-    {abierto && <section id={panelId} aria-label="Panel de notificaciones" className="fixed right-3 top-16 z-50 w-[min(24rem,calc(100vw_-_1.5rem))] overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-xl sm:absolute sm:right-0 sm:top-full sm:mt-2">
+    {abierto && <section id={panelId} ref={panelRef} aria-label="Panel de notificaciones" style={{ visibility: 'hidden' }} className="fixed z-50 flex min-w-0 flex-col overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-xl">
       <header className="border-b border-primary-100 bg-primary-50/60 px-4 py-3">
         <div className="flex items-center justify-between gap-2">
           <div className="flex items-center gap-2"><Bell size={18} className="text-primary-600"/><h2 className="font-bold text-slate-900">Notificaciones</h2></div>
@@ -322,7 +344,7 @@ export default function Notificaciones() {
         <div className="flex items-start gap-2"><AlertCircle size={16} className="shrink-0"/><span>{errorAccion || error}</span></div>
         {error && <button type="button" disabled={actualizando || ocupado} onClick={actualizar} className="mt-2 font-semibold underline cursor-pointer disabled:opacity-50">Reintentar consulta</button>}
       </div>}
-      <div aria-busy={cargando} className="max-h-[min(420px,60vh)] overflow-y-auto divide-y divide-slate-100">
+      <div aria-busy={cargando} className="min-h-0 max-h-[min(420px,60vh)] flex-1 overflow-y-auto divide-y divide-slate-100">
         {cargando ? <SkeletonNotificaciones/> : !consultado ? (!error && <p role="status" className="p-5 text-center text-sm text-slate-500">Consultando notificaciones...</p>) : visibles.length === 0 && !error ?
           <div className="flex flex-col items-center gap-2 px-5 py-10 text-center"><div className="rounded-2xl bg-slate-100 p-4"><BellOff size={26} className="text-slate-400"/></div><p className="text-sm font-semibold text-slate-800">{filtro === 'todas' ? 'No tenés notificaciones' : 'No hay notificaciones para este filtro'}</p><p className="text-xs text-slate-500">Las novedades de tu actividad aparecerán acá.</p></div> : visibles.map(n => {
             const categoria = Object.hasOwn(tipos, n.tipo) ? tipos[n.tipo] : tipos.Sistema;

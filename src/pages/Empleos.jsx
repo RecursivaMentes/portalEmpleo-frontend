@@ -4,15 +4,27 @@ import { Banknote, MapPin, CodeXml, ArrowRight } from "lucide-react";
 import SearchBar from "../components/SearchBar";
 import DetalleOferta from '../components/DetalleOferta';
 import AccionesPostulacion from "../components/AccionesPostulacion";
-import { obtenerEmpleos } from "../services/empleosService";
+import { obtenerPaginaEmpleos } from "../services/empleosService";
 
 const filtrosIniciales = {
   busqueda: "",
   ubicacion: "",
   modalidad: "",
+  tipoContrato: "",
   salarioMin: "",
   orden: "fecha_desc",
 };
+
+const porPagina = 16;
+const claveBusqueda = 'recursiva:busqueda-empleos:v1';
+function leerBusqueda() {
+  try {
+    const datos = JSON.parse(sessionStorage.getItem(claveBusqueda) || 'null');
+    const filtros = { ...filtrosIniciales };
+    for (const clave of Object.keys(filtros)) if (typeof datos?.filtros?.[clave] === 'string') filtros[clave] = datos.filtros[clave];
+    return { filtros, pagina: Number.isSafeInteger(datos?.pagina) && datos.pagina > 0 ? datos.pagina : 1 };
+  } catch { return { filtros: { ...filtrosIniciales }, pagina: 1 }; }
+}
 
 const formatoMoneda = (valor) => {
   if (valor == null) return null;
@@ -40,50 +52,56 @@ function Etiqueta({ children, color = "gray" }) {
 }
 
 export default function Empleos({ onSolicitarLogin }) {
-  const [filtros, setFiltros] = useState(filtrosIniciales);
+  const [inicial] = useState(leerBusqueda);
+  const [filtros, setFiltros] = useState(inicial.filtros);
   const [empleos, setEmpleos] = useState([]);
-  const [pagina, setPagina] = useState(1);
+  const [total, setTotal] = useState(0);
+  const [pagina, setPagina] = useState(inicial.pagina);
   const [cargando, setCargando] = useState(false);
   const [error, setError] = useState("");
   const [empleoSeleccionado, setEmpleoSeleccionado] = useState(null);
   const [parametros, setParametros] = useSearchParams();
   const idOferta = parametros.get('oferta');
-  const ofertaDirecta = useMemo(() => idOferta ? empleos.find(x => x.id === idOferta) || null : null, [idOferta, empleos]);
+  const ofertaDirecta = useMemo(() => idOferta ? { id: idOferta } : null, [idOferta]);
   function cerrarDetalle() {
     setEmpleoSeleccionado(null);
     if (idOferta) setParametros(actual => { const siguiente = new URLSearchParams(actual); siguiente.delete('oferta'); return siguiente; }, { replace: true });
   }
 
-  const busquedaRef = useRef({ controlador: null, filtros: filtrosIniciales });
-  const buscar = useCallback(async (filtrosConsulta) => {
+  const busquedaRef = useRef({ controlador: null, filtros: inicial.filtros, pagina: inicial.pagina });
+  const buscar = useCallback(async (filtrosConsulta, paginaConsulta = 1) => {
     busquedaRef.current.controlador?.abort();
     const controlador = new AbortController();
-    busquedaRef.current = { controlador, filtros: filtrosConsulta };
+    busquedaRef.current = { controlador, filtros: filtrosConsulta, pagina: paginaConsulta };
     setCargando(true);
     setError("");
     try {
-      const datos = await obtenerEmpleos(filtrosConsulta, controlador.signal);
+      const datos = await obtenerPaginaEmpleos(filtrosConsulta, paginaConsulta, porPagina, controlador.signal);
       if (controlador.signal.aborted) return;
-      setEmpleos(Array.isArray(datos) ? datos : []);
-      setPagina(1);
+      if (!Array.isArray(datos?.items) || !Number.isSafeInteger(datos?.total) || datos.total < 0 || !Number.isSafeInteger(datos?.pagina) || datos.pagina < 1)
+        throw new Error('La respuesta de búsqueda no es válida.');
+      setEmpleos(datos.items);
+      setTotal(datos.total);
+      setPagina(datos.pagina);
+      busquedaRef.current.pagina = datos.pagina;
+      try { sessionStorage.setItem(claveBusqueda, JSON.stringify({ filtros: filtrosConsulta, pagina: datos.pagina })); } catch { /* El navegador puede restringir el almacenamiento. */ }
     } catch (err) {
-      if (!controlador.signal.aborted) { setError(err.message); setEmpleos([]); }
+      if (!controlador.signal.aborted) { setError(err.message); setEmpleos([]); setTotal(0); }
     } finally {
       if (!controlador.signal.aborted) setCargando(false);
     }
   }, []);
   useEffect(() => {
     let activo = true;
-    const recuperar = e => { if (e.detail?.servicio === 'empleos') buscar(busquedaRef.current.filtros); };
-    Promise.resolve().then(() => { if (activo) buscar(filtrosIniciales); });
+    const recuperar = e => { if (e.detail?.servicio === 'empleos') buscar(busquedaRef.current.filtros, busquedaRef.current.pagina); };
+    Promise.resolve().then(() => { if (activo) buscar(busquedaRef.current.filtros, busquedaRef.current.pagina); });
     window.addEventListener('recursiva:servicio-recuperado', recuperar);
     return () => { activo = false; busquedaRef.current.controlador?.abort(); window.removeEventListener('recursiva:servicio-recuperado', recuperar); };
   }, [buscar]);
 
-  const porPagina = 16;
-  const totalPaginas = Math.max(1, Math.ceil(empleos.length / porPagina));
+  const totalPaginas = Math.max(1, Math.ceil(total / porPagina));
   const paginaActual = Math.min(pagina, totalPaginas);
-  const visibles = empleos.slice((paginaActual - 1) * porPagina, paginaActual * porPagina);
+  const visibles = empleos;
 
   return (
     <main className="min-h-screen bg-slate-50 pb-6">
@@ -126,6 +144,7 @@ export default function Empleos({ onSolicitarLogin }) {
             filtros={filtros}
             onChange={setFiltros}
             onBuscar={() => buscar(filtros)}
+            onLimpiar={vacios => buscar(vacios)}
           />
         </div>
 
@@ -139,13 +158,13 @@ export default function Empleos({ onSolicitarLogin }) {
               <p className="text-sm text-slate-500 mt-1">
                 {cargando
                   ? "Buscando oportunidades..."
-                  : `${empleos.length} ${empleos.length === 1 ? "oferta encontrada" : "ofertas encontradas"}`}
+                  : `${total} ${total === 1 ? "oferta encontrada" : "ofertas encontradas"}`}
               </p>
             </div>
 
             {!cargando && !error && (
               <Etiqueta color="blue">
-                {empleos.length} resultados
+                {total} resultados
               </Etiqueta>
             )}
           </div>
@@ -159,6 +178,7 @@ export default function Empleos({ onSolicitarLogin }) {
           {error && (
             <div className="bg-red-50 border border-red-200 text-red-700 rounded-2xl p-6">
               No pudimos cargar las ofertas: {error}
+              <button type="button" onClick={() => buscar(busquedaRef.current.filtros, busquedaRef.current.pagina)} className="ml-3 font-semibold underline cursor-pointer">Reintentar</button>
             </div>
           )}
 
@@ -193,7 +213,7 @@ export default function Empleos({ onSolicitarLogin }) {
                   <article key={empleo.id} className={`group relative flex min-w-0 flex-col rounded-xl border border-slate-200 border-t-[3px] ${colorModalidad === 'green' ? 'border-t-emerald-500' : colorModalidad === 'purple' ? 'border-t-violet-500' : 'border-t-primary-500'} bg-white p-3 shadow-sm transition-all duration-300 hover:-translate-y-0.5 hover:shadow-lg focus-within:z-20`}>
                     <div className="mb-2 flex items-start justify-between gap-2">
                       <div className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-xl ${colorModalidad === 'green' ? 'bg-emerald-100 text-emerald-700' : colorModalidad === 'purple' ? 'bg-violet-100 text-violet-700' : 'bg-primary-100 text-primary-700'}`}><CodeXml size={22} strokeWidth={2}/></div>
-                      <div className="flex flex-wrap justify-end gap-1"><Etiqueta color={colorModalidad}>{empleo.modalidad || 'A definir'}</Etiqueta>{empleo.tipoContrato && <Etiqueta>{empleo.tipoContrato}</Etiqueta>}</div>
+                      <div className="flex flex-wrap justify-end gap-1"><Etiqueta color={colorModalidad}>{empleo.modalidad || 'A definir'}</Etiqueta>{empleo.tipoContrato && <Etiqueta>{{ TiempoCompleto: "Tiempo completo", MedioTiempo: "Medio tiempo", Pasantia: "Pasantía" }[empleo.tipoContrato] || empleo.tipoContrato}</Etiqueta>}</div>
                     </div>
                     <h3 className="mb-2 break-words text-base font-semibold leading-tight text-slate-900 group-hover:text-primary-700">{empleo.titulo}</h3>
                     <p className="mb-2 line-clamp-3 text-xs leading-relaxed text-slate-600">{empleo.descripcion || 'Descripción no disponible.'}</p>
@@ -202,9 +222,9 @@ export default function Empleos({ onSolicitarLogin }) {
                       <li className="flex items-start gap-1.5"><MapPin size={15} className="shrink-0 text-slate-400"/>{empleo.ubicacion || 'Ubicación a definir'}</li>
                       <li className="flex items-start gap-1.5"><Banknote size={15} className="shrink-0 text-emerald-600"/><span className="font-semibold text-emerald-700">{remuneracion}</span></li>
                     </ul>
-                    <div className="mt-auto flex flex-col gap-1 pt-2">
-                      <button type="button" onClick={() => setEmpleoSeleccionado(empleo)} className="accion-enlace inline-flex w-full items-center justify-center gap-2 rounded-lg bg-primary-50 px-3 py-2 text-xs font-semibold text-primary-700 hover:bg-primary-100 cursor-pointer">Ver oferta <ArrowRight size={14}/></button>
-                      <div className="text-[12px] [&_button]:!text-[12px] [&_button]:!py-1.5 [&_button]:!px-2 [&_button]:!min-h-0 [&_button]:!h-auto"><AccionesPostulacion empleo={empleo} onSolicitarLogin={onSolicitarLogin}/></div>
+                    <div className="acciones-oferta mt-auto flex flex-col gap-1.5 pt-3">
+                      <button type="button" onClick={() => setEmpleoSeleccionado(empleo)} className="accion-informativa inline-flex w-full items-center justify-center gap-2 rounded-lg bg-primary-50 px-3 py-2 text-xs font-semibold text-primary-700 hover:bg-primary-100 cursor-pointer">Ver oferta <ArrowRight size={14}/></button>
+                      <div className="text-xs"><AccionesPostulacion empleo={empleo} onSolicitarLogin={onSolicitarLogin}/></div>
                     </div>
                   </article>
                 );
@@ -212,9 +232,9 @@ export default function Empleos({ onSolicitarLogin }) {
             </div>
           )}
           {!cargando && !error && totalPaginas > 1 && <nav aria-label="Paginación de empleos" className="mt-4 flex items-center justify-center gap-3 text-sm">
-            <button type="button" disabled={paginaActual === 1} onClick={() => setPagina(paginaActual - 1)} className="rounded-lg border border-slate-200 bg-white px-3 py-2 text-slate-700 hover:bg-slate-100 disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer">Anterior</button>
+            <button type="button" disabled={paginaActual === 1} onClick={() => buscar(busquedaRef.current.filtros, paginaActual - 1)} className="rounded-lg border border-slate-200 bg-white px-3 py-2 text-slate-700 hover:bg-slate-100 disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer">Anterior</button>
             <span className="text-slate-600" aria-live="polite">Página {paginaActual} de {totalPaginas}</span>
-            <button type="button" disabled={paginaActual === totalPaginas} onClick={() => setPagina(paginaActual + 1)} className="accion-secundaria rounded-lg bg-primary-600 px-3 py-2 text-white hover:bg-primary-700 disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer">Siguiente</button>
+            <button type="button" disabled={paginaActual === totalPaginas} onClick={() => buscar(busquedaRef.current.filtros, paginaActual + 1)} className="accion-secundaria rounded-lg bg-primary-600 px-3 py-2 text-white hover:bg-primary-700 disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer">Siguiente</button>
           </nav>}
         </section>
       </div>

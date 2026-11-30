@@ -229,7 +229,7 @@ export default function App() {
           <Route path="" element={<Navigate to="/empleos" replace/>}/>
           <Route path="*" element={<Navigate to="/empleos" replace/>}/>
         </Routes></Suspense></main>
-        {usuarioId && chatMontado && <aside aria-hidden={!chatVisible} inert={!chatVisible} className={`fixed inset-y-0 right-0 z-50 w-full border-l border-slate-200 bg-white shadow-2xl transition-transform duration-300 sm:w-[420px] ${chatVisible ? 'translate-x-0' : 'translate-x-full'}`}><Suspense fallback={<CargaPagina chat/>}><Chatbot onCerrar={() => setChatAbierto(false)} peticion={chatPeticion}/></Suspense></aside>}
+        {usuarioId && chatMontado && <aside aria-hidden={!chatVisible} inert={!chatVisible} className={`fixed inset-y-0 right-0 z-50 w-full border-l border-slate-200 bg-white shadow-2xl transition-transform duration-300 sm:w-[min(520px,100vw)] ${chatVisible ? 'translate-x-0' : 'translate-x-full'}`}><Suspense fallback={<CargaPagina chat/>}><Chatbot visible={chatVisible} onCerrar={() => setChatAbierto(false)} peticion={chatPeticion}/></Suspense></aside>}
       </>}/>
     </Routes></Suspense>
     <AvisosGlobales/>

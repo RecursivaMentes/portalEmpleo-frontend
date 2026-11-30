@@ -1,6 +1,6 @@
-﻿import { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { X, BriefcaseBusiness, MapPin, Banknote, CalendarDays, FileText, ClipboardList, CheckCircle2, Target } from 'lucide-react';
-import { obtenerEmpleos } from '../services/empleosService';
+import { obtenerEmpleo } from '../services/empleosService';
 import AccionesPostulacion from './AccionesPostulacion';
 
 const moneda = (n) => n == null ? 'No informado' : new Intl.NumberFormat('es-AR', { style: 'currency', currency: 'ARS', maximumFractionDigits: 0 }).format(n);
@@ -27,26 +27,27 @@ export default function DetalleOferta({ empleo, onCerrar, onSolicitarLogin, most
   const [completa, setCompleta] = useState(empleo);
   const [cargando, setCargando] = useState(false);
   const [error, setError] = useState('');
+  const [confirmada, setConfirmada] = useState(false);
   const id = empleo?.empleoId || empleo?.id;
   useEffect(() => {
     if (!id) return;
     let activa = true;
+    const controlador = new AbortController();
     Promise.resolve().then(async () => {
       if (!activa) return;
-      setCompleta(empleo); setError(''); setCargando(true);
+      setCompleta(empleo); setError(''); setCargando(true); setConfirmada(false);
       try {
-        const ofertas = await obtenerEmpleos();
+        const encontrada = await obtenerEmpleo(id, controlador.signal);
         if (!activa) return;
-        const encontrada = Array.isArray(ofertas) ? ofertas.find((x) => x.id === id) : null;
-        if (encontrada) setCompleta({ ...empleo, ...encontrada });
-        else if (!texto(empleo?.descripcion)) setError('No se pudo recuperar el detalle completo de esta oferta. Puede que ya no esté publicada.');
+        if (encontrada) { setCompleta({ ...empleo, ...encontrada }); setConfirmada(true); }
+        else setError('La oferta ya no está publicada o no existe.');
       } catch {
-        if (activa && !texto(empleo?.descripcion)) setError('No se pudieron consultar los detalles completos de la oferta.');
+        if (activa && !controlador.signal.aborted) setError('No se pudo confirmar la disponibilidad de esta oferta. Volvé a intentarlo.');
       } finally { if (activa) setCargando(false); }
     });
     const escapar = (e) => { if (e.key === 'Escape' && !document.querySelector('[role="alertdialog"], [aria-labelledby="titulo-postular"]')) cerrarRef.current(); };
     document.addEventListener('keydown', escapar);
-    return () => { activa = false; document.removeEventListener('keydown', escapar); };
+    return () => { activa = false; controlador.abort(); document.removeEventListener('keydown', escapar); };
   }, [empleo, id]);
   if (!empleo) return null;
   const titulo = completa?.titulo || empleo?.titulo || 'Detalle de la oferta';
@@ -79,7 +80,7 @@ export default function DetalleOferta({ empleo, onCerrar, onSolicitarLogin, most
             </section>
             {(sinAcciones || mostrarAcciones) && <section className={`${tarjeta} order-1 relative z-20`}><h3 className="mb-2 text-sm font-bold text-slate-800">Gestionar postulación</h3>
               {sinAcciones && <p className="rounded-lg border border-amber-200 bg-amber-50 p-3 text-xs text-amber-800">{empleo.motivoNoDisponible || 'Esta oferta no está disponible para postularse.'}</p>}
-              {mostrarAcciones && !sinAcciones && <div className="[&>div]:!mt-0 [&_button]:!py-2 [&_button]:!text-xs [&_[role=menu]]:!static [&_[role=menu]]:!min-w-0 [&_[role=menu]]:!shadow-sm"><AccionesPostulacion empleo={completa} onSolicitarLogin={onSolicitarLogin}/></div>}
+              {mostrarAcciones && !sinAcciones && confirmada && <div className="[&>div]:!mt-0 [&_button]:!py-2 [&_button]:!text-xs [&_[role=menu]]:!static [&_[role=menu]]:!min-w-0 [&_[role=menu]]:!shadow-sm"><AccionesPostulacion empleo={completa} onSolicitarLogin={onSolicitarLogin}/></div>}
             </section>}
           </aside>
         </div>
