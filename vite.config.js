@@ -14,6 +14,7 @@ export default defineConfig({
       "/health/recomendaciones": { target: "http://localhost:5080", changeOrigin: true, rewrite: () => "/health/ready" },
       "/api/notificaciones": { target: "http://localhost:5078", changeOrigin: true },
       "/api/auth": { target: "http://localhost:5078", changeOrigin: true },
+      "/api/perfil-laboral": { target: "http://localhost:5078", changeOrigin: true },
       "/api/postulaciones/configuracion": { target: "http://localhost:5078", changeOrigin: true },
       "/api/postulaciones": { target: "http://localhost:5077", changeOrigin: true },
       "/api/empleos": {
