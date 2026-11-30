@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import axios from 'axios';
+import { clienteHttp as axios } from '../services/clienteHttp';
 import { notificarCambioOfertas } from '../services/postulacionesService';
 import { LoaderCircle, Save } from 'lucide-react';
 

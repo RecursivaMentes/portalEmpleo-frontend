@@ -48,8 +48,11 @@ export default function ActividadPostulacionesIA() {
   const [ahora, setAhora] = useState(() => Date.now());
   useEffect(() => {
     if (!expandida) return;
-    const reloj = window.setInterval(() => setAhora(Date.now()), 1000);
-    return () => window.clearInterval(reloj);
+    const actualizarHora = () => setAhora(Date.now());
+    const reloj = window.setInterval(actualizarHora, 1000);
+    window.addEventListener('focus', actualizarHora);
+    document.addEventListener('visibilitychange', actualizarHora);
+    return () => { window.clearInterval(reloj); window.removeEventListener('focus', actualizarHora); document.removeEventListener('visibilitychange', actualizarHora); };
   }, [expandida]);
 
   const [objetivo, setObjetivo] = useState(null);
@@ -75,7 +78,7 @@ export default function ActividadPostulacionesIA() {
       try {
         const respuesta = await preparacionActiva(controlador.signal);
         if (!vigente) return;
-        setConsulta(respuesta); setError(false);
+        setConsulta(respuesta); setAhora(Date.now()); setError(false);
         const idActivo = respuesta?.preparacion?.id || null;
         espera = idActivo ? 2000 : (respuesta?.intervaloSegundos <= 30 ? 5000 : 10000);
         if (idActivo && idActivo !== trabajoAnterior.current) {
@@ -105,7 +108,7 @@ export default function ActividadPostulacionesIA() {
     const tiempoReal = (e) => { if (e.detail?.canal === 'postulaciones' && e.detail?.tipo !== 'datos') consultar(); };
     const seguir = (evento) => {
       setObjetivo(evento.detail?.preparacionId || null);
-      setDetalle(null); setErrorDetalle(''); setExpandida(true);
+      setDetalle(null); setErrorDetalle(''); setAhora(Date.now()); setExpandida(true);
       consultar();
     };
     consultar();
@@ -228,7 +231,7 @@ export default function ActividadPostulacionesIA() {
           <span className="min-w-0"><span className="block text-xs font-bold">Agente IA</span><span role="status" aria-live="polite" className="flex items-center gap-1 truncate text-[10px] font-medium text-white"><span aria-hidden="true" className={`h-1.5 w-1.5 shrink-0 rounded-full ${tono.punto}`}/>{enCurso && !error && <LoaderCircle size={11} className="shrink-0 animate-spin"/>}{modoDesactivado ? 'Agente desactivado' : cupoCompleto && !enCurso ? 'Cupo diario alcanzado' : cancelacionVisible ? (activa ? 'Cancelando…' : 'Preparación cancelada') : estadoBreve}</span></span>
         </button>
         <button type="button" onClick={() => abrirChat(false)} aria-label="Abrir chat a la derecha" title="Abrir chat" className="rounded p-1 hover:bg-white/20 cursor-pointer"><MessageCircle size={15}/></button>
-        <button type="button" onClick={() => { setExpandida((v) => !v); setObjetivo(null); }} aria-expanded={expandida} aria-label={expandida ? 'Contraer seguimiento' : 'Ampliar seguimiento'} className="rounded p-1 hover:bg-white/20 cursor-pointer">{expandida ? <ChevronDown size={17}/> : <ChevronUp size={17}/>}</button>
+        <button type="button" onClick={() => { setAhora(Date.now()); setExpandida((v) => !v); setObjetivo(null); }} aria-expanded={expandida} aria-label={expandida ? 'Contraer seguimiento' : 'Ampliar seguimiento'} className="rounded p-1 hover:bg-white/20 cursor-pointer">{expandida ? <ChevronDown size={17}/> : <ChevronUp size={17}/>}</button>
         <div className="flex basis-full items-center justify-between gap-2 border-t border-white/20 pt-1.5 text-[10px] leading-tight">
           <span className={`min-w-0 font-medium ${colorModo}`}>Modo: {modoVisible}</span>
           <Link to="/postulaciones/pendientes?configuracion=1" onClick={() => setExpandida(false)} className="shrink-0 rounded px-0.5 py-0.5 font-semibold text-white hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white" title="Abrir configuración del agente">Configuración</Link>

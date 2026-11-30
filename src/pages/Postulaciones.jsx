@@ -127,9 +127,14 @@ function Revision({ preparacion, refrescar }) {
     finally { setOcupado(false); }
   }
   async function verComparacion() {
-    setOcupado(true); setError('');
-    try { setComparacion(await compararCvIA(id)); }
-    catch (err) { setError(err.message); }
+    if (ocupado) return;
+    setOcupado(true); setError(''); setComparacion(null);
+    try {
+      const resultado = await compararCvIA(id);
+      if (!resultado) throw new Error('No se pudo recuperar la comparación del CV.');
+      setComparacion(resultado);
+      if (resultado.originalDesactualizado) avisar('El CV cambió. Revisá la propuesta y solicitá una nueva antes de aprobar.', 'info');
+    } catch (err) { const mensaje = err.message || 'No se pudo consultar la propuesta del CV.'; setError(mensaje); avisar(mensaje, 'error'); }
     finally { setOcupado(false); }
   }
   async function verCv() {
@@ -148,7 +153,7 @@ function Revision({ preparacion, refrescar }) {
     {error && <p role="alert" className="rounded-xl border border-red-200 bg-red-50 p-3 text-sm text-red-700">{error}</p>}
     {requiereCv && <div className="space-y-3 rounded-xl border border-amber-200 bg-amber-50 p-4"><h3 className="font-semibold text-slate-900">La IA propuso cambios al CV</h3><p className="text-sm text-slate-700">Revisá la comparación antes de aprobarlos. Aprobar el CV no envía la postulación.</p>
       <button disabled={ocupado} onClick={verComparacion} className={`accion-informativa ${btn}`}>Comparar cambios del CV</button>
-      {comparacion && <div className="space-y-3"><p className="text-sm text-amber-800">{comparacion.originalDesactualizado ? 'El CV original cambió desde que se preparó esta propuesta.' : comparacion.crearNuevo ? 'La IA propone crear un CV nuevo.' : 'Comparación del contenido original y propuesto.'}</p><div className="grid gap-3 md:grid-cols-2"><div><p className="mb-1 text-sm font-semibold">Original</p><pre className="max-h-72 overflow-auto whitespace-pre-wrap rounded-lg bg-white p-3 text-xs">{comparacion.textoOriginal || 'CV nuevo'}</pre></div><div><p className="mb-1 text-sm font-semibold">Propuesta</p><pre className="max-h-72 overflow-auto whitespace-pre-wrap rounded-lg bg-white p-3 text-xs">{comparacion.textoPropuesto}</pre></div></div>
+      {comparacion && <div className="space-y-3"><p className="text-sm text-amber-800">{comparacion.originalDesactualizado ? 'El CV original cambió desde que se preparó esta propuesta. Solicitá nuevos cambios a la IA antes de aprobar.' : comparacion.crearNuevo ? 'La IA propone crear un CV nuevo.' : 'Comparación del contenido original y propuesto.'}</p><div className="grid gap-3 md:grid-cols-2"><div><p className="mb-1 text-sm font-semibold">Original</p><pre className="max-h-72 overflow-auto whitespace-pre-wrap rounded-lg bg-white p-3 text-xs">{comparacion.textoOriginal || 'CV nuevo'}</pre></div><div><p className="mb-1 text-sm font-semibold">Propuesta</p><pre className="max-h-72 overflow-auto whitespace-pre-wrap rounded-lg bg-white p-3 text-xs">{comparacion.textoPropuesto}</pre></div></div>
       <button disabled={ocupado || comparacion.originalDesactualizado} onClick={() => operar(() => aprobarCvIA(id, version), 'Cambios del CV aprobados.', true)} className={`accion-principal ${primario}`}>Aprobar cambios del CV</button></div>}
     </div>}
     {editable && <div className="space-y-4"><div><label htmlFor={`cv-${id}`} className="mb-1 block text-sm font-semibold">CV de la postulación</label><select id={`cv-${id}`} disabled={ocupado || cambios} value={cvId} onChange={(e) => setCvId(e.target.value)} className="w-full rounded-xl border border-slate-200 p-3 text-sm"><option value="">Seleccioná un CV</option>{cvs.map((cv) => <option key={cv.id} value={cv.id}>{cv.titulo}{cv.esPrincipal ? ' (Principal)' : ''}</option>)}</select>{cvId && <button onClick={verCv} className="accion-informativa mt-2 text-sm text-primary-700 underline cursor-pointer">Ver CV</button>}</div>

@@ -17,7 +17,7 @@ export default function DisponibilidadServicios() {
           const controlador = new AbortController(); controladores.add(controlador);
           const limite = window.setTimeout(() => controlador.abort(), 6000);
           try {
-            const respuesta = await fetch(`/health/${clave}`, { signal: controlador.signal, cache: 'no-store', credentials: 'same-origin' });
+            const respuesta = await fetch(`/health/${clave}`, { signal: controlador.signal, cache: 'no-store', credentials: 'omit' });
             return [clave, respuesta.ok && (await respuesta.text()).trim() === 'Healthy'];
           } catch { return [clave, false]; }
           finally { window.clearTimeout(limite); controladores.delete(controlador); }
@@ -35,11 +35,15 @@ export default function DisponibilidadServicios() {
         setCaidos(prev => prev.join('|') === actuales.join('|') ? prev : actuales);
       } finally {
         ocupado = false;
-        if (vigente) reloj = window.setTimeout(consultar, [...fallos.values()].some(x => x > 0) ? 10000 : 30000);
+        if (vigente && document.visibilityState !== 'hidden') reloj = window.setTimeout(consultar, [...fallos.values()].some(x => x > 0) ? 10000 : 30000);
       }
     };
-    const reanudar = () => { window.clearTimeout(reloj); void consultar(); };
-    void consultar();
+    const reanudar = () => {
+      window.clearTimeout(reloj);
+      if (document.visibilityState !== 'hidden' && !ocupado) reloj = window.setTimeout(consultar, 0);
+    };
+    // La primera ejecución diferida evita la consulta abortada del montaje doble en StrictMode.
+    reloj = window.setTimeout(consultar, 0);
     document.addEventListener('visibilitychange', reanudar);
     window.addEventListener('online', reanudar);
     return () => {

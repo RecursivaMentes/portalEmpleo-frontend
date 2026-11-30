@@ -1,5 +1,6 @@
-const API_URL = import.meta.env.VITE_RECOMENDACIONES_API_URL;
-const USUARIOS_URL = import.meta.env.VITE_USUARIOS_API_URL;
+import { fetchConSesion } from './clienteHttp';
+const API_URL = import.meta.env.DEV ? '' : import.meta.env.VITE_RECOMENDACIONES_API_URL;
+const USUARIOS_URL = import.meta.env.DEV ? '' : import.meta.env.VITE_USUARIOS_API_URL;
 
 export async function obtenerRecomendaciones(usuarioId, signal) {
   const fetchOptions = {
@@ -9,7 +10,7 @@ export async function obtenerRecomendaciones(usuarioId, signal) {
   let id = usuarioId;
 
   if (!id) {
-    const perfilResponse = await fetch(
+    const perfilResponse = await fetchConSesion(
       `${USUARIOS_URL}/api/auth/profile`,
       fetchOptions
     );
@@ -30,7 +31,7 @@ export async function obtenerRecomendaciones(usuarioId, signal) {
     throw new Error("El identificador del usuario es obligatorio");
   }
 
-  const response = await fetch(
+  const response = await fetchConSesion(
     `${API_URL}/api/recomendaciones/usuario/${encodeURIComponent(id)}`,
     fetchOptions
   );

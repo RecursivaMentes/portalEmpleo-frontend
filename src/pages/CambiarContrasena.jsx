@@ -1,7 +1,7 @@
 import { useNavigate } from 'react-router-dom';
 import { useState } from "react";
 import { LockKeyhole, Eye, EyeOff, ShieldCheck, Loader2 } from "lucide-react";
-import { cambiarContrasena, cerrarSesionUsuario } from "../services/usuariosService";
+import { cambiarContrasena } from "../services/usuariosService";
 
 export default function CambiarContrasena() {
   const navigate = useNavigate();
@@ -94,7 +94,6 @@ export default function CambiarContrasena() {
         newPassword: nuevaContrasena,
         confirmPassword: confirmarContrasena
       });
-      await cerrarSesionUsuario();
       navigate('/iniciarSesion', {
         replace: true,
         state: { contrasenaActualizada: true }

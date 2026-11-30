@@ -32,6 +32,7 @@ export default defineConfig({
         target: "http://localhost:5079",
         changeOrigin: true,
       },
+      "/api/chats": { target: "http://localhost:5079", changeOrigin: true },
       "/api/analisis-cv": {
         target: "http://localhost:5079",
         changeOrigin: true,

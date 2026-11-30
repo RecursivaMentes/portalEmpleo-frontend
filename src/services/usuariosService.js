@@ -1,9 +1,14 @@
-import { crearClienteHttp } from './clienteHttp';
+import { crearClienteHttp, conBloqueoSesion } from './clienteHttp';
 
 // En desarrollo se utiliza el mismo origen y el proxy de Vite, también para la cookie JWT.
 const API_URL = import.meta.env.DEV ? '' : import.meta.env.VITE_USUARIOS_API_URL;
 
 let usuarioIdEnMemoria = null;
+window.addEventListener('recursiva:sesion-vencida', () => {
+  if (!usuarioIdEnMemoria) return;
+  usuarioIdEnMemoria = null;
+  window.dispatchEvent(new Event('auth-changed'));
+});
 
 export const obtenerUsuarioIdActual = () => usuarioIdEnMemoria;
 
@@ -29,7 +34,7 @@ export function interpretarError(error, mensaje) {
 
 export const iniciarSesion = async (usuario) => {
   try {
-    const { data } = await api.post('/api/auth/login', usuario);
+    const { data } = await conBloqueoSesion(() => api.post('/api/auth/login', usuario));
     //ID en memoria antes de disparar 'auth-changed'
     await obtenerDatosPersonales();
     window.dispatchEvent(new Event('auth-changed'));
@@ -42,13 +47,11 @@ export const iniciarSesion = async (usuario) => {
 
 export const cerrarSesion = async () => {
   try {
-    await api.post('/api/auth/logout');
-  } catch {
-    // Si la cookie ya había expirado en el backend, igual limpiamos el estado en el front
-  } finally {
-    usuarioIdEnMemoria = null; // limpia el ID de memoria
+    await conBloqueoSesion(() => api.post('/api/auth/logout'));
+    usuarioIdEnMemoria = null;
     window.dispatchEvent(new Event('auth-changed'));
-
+  } catch (error) {
+    throw interpretarError(error, 'No se pudo cerrar la sesión. Volvé a intentarlo.');
   }
 };
 
@@ -97,6 +100,8 @@ export const actualizarDatosPersonales = async (datos) => {
 export async function cambiarContrasena(datos) {
   try {
     const { data } = await api.put('/api/auth/change-password', datos);
+    usuarioIdEnMemoria = null;
+    window.dispatchEvent(new Event('auth-changed'));
     return data;
   } catch (error) {
     if (error.response?.status === 401) {

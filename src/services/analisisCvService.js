@@ -1,4 +1,4 @@
-import axios from "axios";
+import { clienteHttp as axios } from "./clienteHttp";
 
 // Servicio de Chatbot: la IA lee un CV y propone datos para el perfil laboral (RF-09 y RF-10).
 // Se hace en dos pasos para que la persona controle lo que entra a su perfil:

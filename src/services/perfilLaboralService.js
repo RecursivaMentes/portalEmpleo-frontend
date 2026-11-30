@@ -1,9 +1,6 @@
-import axios from 'axios';
+import { crearClienteHttp } from './clienteHttp';
 
-const api = axios.create({
-  baseURL: import.meta.env.VITE_USUARIOS_API_URL,
-  withCredentials: true,
-});
+const api = crearClienteHttp(import.meta.env.DEV ? '' : import.meta.env.VITE_USUARIOS_API_URL);
 
 function errorLegible(error, predeterminado) {
   if (!error.response) return new Error('No pudimos conectarnos con el servidor. Revisá la conexión y volvé a intentar.');

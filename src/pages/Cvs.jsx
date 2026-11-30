@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { useSearchParams } from "react-router-dom";
-import { FileText, LoaderCircle, Download, Plus, X, Pencil, Trash2, Upload, Sparkles, Eye, MessageSquare } from "lucide-react";
+import { FileText, LoaderCircle, Download, Plus, X, Pencil, Trash2, Upload, Sparkles, Eye } from "lucide-react";
 import { obtenerCvs, obtenerCv, obtenerVistaPreviaCv, descargarCv, descargarArchivoCv, crearCv, actualizarCv, eliminarCv, subirCv, generarCvIA } from "../services/cvsService";
 import { obtenerMensajeErrorCv, obtenerMensajeErrorDescargaCv } from "../services/cvErrors";
 import ImportarCvPerfil from "../components/ImportarCvPerfil";
@@ -480,121 +480,25 @@ export default function Cvs() {
                     key={cv.id}
                     className="rounded-xl border border-slate-200 bg-white p-4 shadow-sm"
                   >
-                    <div className="flex items-start gap-3">
-                      <FileText
-                        size={24}
-                        className="text-primary-600 shrink-0"
-                      />
-
-                      <div className="flex-1 min-w-0">
-                        <h3 className="font-semibold text-base text-slate-900 break-words">
-                          {cv.titulo}
-                        </h3>
-
-                        {cv.esPrincipal && (
-                          <span className="inline-block mt-1.5 text-xs font-semibold bg-primary-100 text-primary-700 px-2.5 py-0.5 rounded-full">
-                            CV principal
-                          </span>
-                        )}
-
-                        <p className="text-xs text-slate-500 mt-2">
-                          {cv.tieneArchivo
-                            ? "Contiene un archivo adjunto"
-                            : "CV sin archivo adjunto"}
-                        </p>
-
-                        
-                      {/* ACCIONES DEL CURRÍCULUM */}
-                        <div className="acciones-cv grid grid-cols-2 gap-2 mt-3">
-
-                        {/* Editar */}
-                        <button
-                          type="button"
-                          onClick={() => handleEditar(cv)}
-                          className="accion-principal inline-flex items-center justify-center gap-2 px-3 py-2
-                                    border border-slate-300 text-slate-700 rounded-lg
-                                    hover:bg-slate-50 cursor-pointer text-sm transition-colors"
-                        >
-                          <Pencil size={16} />
-                          Editar
-                        </button>
-
-                        {/* Modificar con el chatbot */}
-                        <button
-                          type="button"
-                          onClick={() => handleModificarConChat(cv)}
-                          className="accion-ia-principal borde-ia col-span-2 inline-flex items-center justify-center gap-2 px-3 py-2
-                                    text-violet-700 font-medium rounded-lg cursor-pointer text-sm"
-                        >
-                          <MessageSquare size={17} />
-                          Modificar con chatbot
-                        </button>
-
-                        {/* Importar los datos del CV al perfil laboral (con IA, el usuario confirma) */}
-                        <button
-                          type="button"
-                          onClick={() => setCvParaImportar({ id: cv.id, titulo: cv.titulo })}
-                          className="accion-ia-secundaria borde-ia col-span-2 inline-flex items-center justify-center gap-2 px-3 py-2
-                                    text-violet-700 font-medium rounded-lg cursor-pointer text-sm"
-                        >
-                          <Sparkles size={17} />
-                          Importar a mi perfil
-                        </button>
-
-                        {/* Vista previa */}
-                        <button
-                          type="button"
-                          onClick={() => handleVistaPrevia(cv)}
-                          disabled={cargandoVistaPrevia}
-                          className="accion-enlace inline-flex items-center justify-center gap-2 px-3 py-2
-                                    border border-primary-600 text-primary-600 rounded-lg
-                                    hover:bg-primary-50 disabled:opacity-50 cursor-pointer
-                                    text-sm transition-colors"
-                        >
-                          <Eye size={17} />
-                          Vista previa
-                        </button>
-
-                        {/* Descargar PDF */}
-                        <button
-                          type="button"
-                          onClick={() => handleDescargar(cv)}
-                          className="accion-secundaria inline-flex items-center justify-center gap-2 px-3 py-2
-                                    bg-primary-600 text-white rounded-lg hover:bg-primary-700
-                                    cursor-pointer text-sm transition-colors"
-                        >
-                          <Download size={17} />
-                          Descargar PDF
-                        </button>
-
-                        {/* Archivo original, si existe */}
-                        {cv.tieneArchivo && (
-                          <button
-                            type="button"
-                            onClick={() => handleDescargarOriginal(cv)}
-                            className="accion-secundaria col-span-2 inline-flex items-center justify-center
-                                      gap-2 px-3 py-2 border border-primary-300
-                                      text-primary-600 rounded-lg hover:bg-primary-50
-                                      cursor-pointer text-sm transition-colors"
-                          >
-                            <Download size={17} />
-                            Descargar archivo original
-                          </button>
-                        )}
-
-                        {/* Eliminar */}
-                        <button
-                          type="button"
-                          onClick={() => handleEliminar(cv)}
-                          className="accion-peligro inline-flex items-center justify-center gap-2 px-3 py-2
-                                    border border-red-200 text-red-600 rounded-lg
-                                    hover:bg-red-50 cursor-pointer text-sm transition-colors"
-                        >
-                          <Trash2 size={16} />
-                          Eliminar
-                        </button>
-
+                    <div className="flex h-full flex-col gap-3">
+                      <div className="flex items-start gap-2">
+                        <FileText size={21} className="mt-0.5 shrink-0 text-primary-600"/>
+                        <div className="min-w-0 flex-1">
+                          <h3 title={cv.titulo} className="line-clamp-2 min-h-[2.75rem] break-words text-sm font-semibold leading-snug text-slate-900">{cv.titulo}</h3>
+                          <div className="flex min-h-[1.5rem] items-center gap-2">
+                            {cv.esPrincipal && <span className="rounded-full bg-primary-100 px-2 py-0.5 text-[11px] font-semibold text-primary-700">CV principal</span>}
+                          </div>
+                          <p className="mt-1 text-xs text-slate-500">{cv.tieneArchivo ? 'Contiene un archivo adjunto' : 'CV sin archivo adjunto'}</p>
                         </div>
+                      </div>
+                      <div className="acciones-cv mt-auto grid grid-cols-2 gap-1.5">
+                        <button type="button" onClick={() => handleEditar(cv)} className="accion-principal cv-accion"><Pencil size={15}/>Editar</button>
+                        <button type="button" onClick={() => handleModificarConChat(cv)} title="Modificar con el Chatbot" className="accion-ia-principal borde-ia cv-accion"><Sparkles size={15}/>Editar con IA</button>
+                        <button type="button" onClick={() => handleVistaPrevia(cv)} disabled={cargandoVistaPrevia} className="accion-enlace cv-accion"><Eye size={15}/>Vista previa</button>
+                        <button type="button" onClick={() => handleDescargar(cv)} className="accion-secundaria cv-accion"><Download size={15}/>Descargar PDF</button>
+                        <button type="button" onClick={() => setCvParaImportar({ id: cv.id, titulo: cv.titulo })} title="Extraer datos del CV y revisar cuáles agregar al perfil laboral" className="accion-ia-secundaria borde-ia cv-accion"><Sparkles size={15}/>Importar datos</button>
+                        <button type="button" onClick={() => handleEliminar(cv)} className="accion-peligro cv-accion"><Trash2 size={15}/>Eliminar</button>
+                        {cvs.some(item => item.tieneArchivo) && (cv.tieneArchivo ? <button type="button" onClick={() => handleDescargarOriginal(cv)} className="accion-enlace cv-accion col-span-2"><Download size={15}/>Descargar original</button> : <div aria-hidden="true" className="cv-accion col-span-2"/>)}
                       </div>
                     </div>
                   </div>

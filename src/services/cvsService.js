@@ -12,8 +12,8 @@ export const obtenerCvs = async () => {
   return respuesta.data;
 };
 
-export const obtenerCv = async (id) => {
-  const respuesta = await axios.get(`${API_CVS}/${id}`, config);
+export const obtenerCv = async (id, signal) => {
+  const respuesta = await axios.get(`${API_CVS}/${id}`, { ...config, signal });
   return respuesta.data;
 };
 

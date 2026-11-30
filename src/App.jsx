@@ -1,13 +1,13 @@
 import { lazy, Suspense, useCallback, useEffect, useRef, useState } from 'react';
-import { Routes, Route, NavLink, useNavigate, Navigate } from 'react-router-dom';
-import { Briefcase, Sparkles, FileText, ClipboardList, ChevronDown, BriefcaseBusiness, User, UserCircle, LogOut, LogIn, Lock } from 'lucide-react';
+import { Routes, Route, NavLink, useNavigate, useLocation, Navigate } from 'react-router-dom';
+import { Briefcase, Target, FileText, ClipboardList, ChevronDown, BriefcaseBusiness, User, UserCircle, LogOut, LogIn, Lock } from 'lucide-react';
 // Las páginas se cargan bajo demanda.
 import ModalAutenticacion from './components/Autenticacion';
 import AvisosGlobales from './components/Avisos';
 import { cerrarSesionUsuario, obtenerUsuarioIdActual,obtenerDatosPersonales } from './services/usuariosService';
 import Notificaciones from './components/Notificaciones';
 import ActividadPostulacionesIA from './components/ActividadPostulacionesIA';
-import { contarAprobaciones } from './services/postulacionesService';
+import { contarAprobaciones, avisar } from './services/postulacionesService';
 import { iniciarTiempoReal, canalDisponible } from './services/signalrService';
 import DisponibilidadServicios from './components/DisponibilidadServicios';
 
@@ -108,6 +108,8 @@ function Pendiente({ solicitarIngreso }) {
 
 export default function App() {
   const navigate = useNavigate();
+  const { pathname } = useLocation();
+  const pantallaAutenticacion = ['/iniciarSesion', '/registrarse', '/recuperar-clave', '/restablecer-contrasena'].some(r => r.toLowerCase() === pathname.toLowerCase());
   const [chatAbierto, setChatAbierto] = useState(false);
   const [chatMontado, setChatMontado] = useState(false);
   const [chatPeticion, setChatPeticion] = useState(null);
@@ -116,6 +118,7 @@ export default function App() {
   const [modal, setModal] = useState({ abierto: false, motivo: '' });
   const pedirLogin = useCallback((motivo = 'Iniciá sesión para continuar.') => setModal({ abierto: true, motivo }), []);
   const cerrarModal = useCallback(() => setModal({ abierto: false, motivo: '' }), []);
+  useEffect(() => { if (pantallaAutenticacion || usuarioId) { const id = window.setTimeout(cerrarModal, 0); return () => window.clearTimeout(id); } }, [pantallaAutenticacion, usuarioId, cerrarModal]);
 
   useEffect(() => {
     let vigente = true, controlador = null, reintento = null;
@@ -155,7 +158,12 @@ export default function App() {
     };
   }, []);
 
-  useEffect(() => iniciarTiempoReal(usuarioId), [usuarioId]);
+  useEffect(() => {
+    let detener = iniciarTiempoReal(usuarioId);
+    const renovar = () => { detener(); detener = iniciarTiempoReal(usuarioId); };
+    window.addEventListener('recursiva:sesion-renovada', renovar);
+    return () => { window.removeEventListener('recursiva:sesion-renovada', renovar); detener(); };
+  }, [usuarioId]);
 
   // Cualquier pantalla puede abrir el chat: window.dispatchEvent(new CustomEvent('abrir-chatbot', { detail: { mensaje } }))
   useEffect(() => {
@@ -176,7 +184,10 @@ export default function App() {
     return () => document.removeEventListener('keydown', escapar);
   }, [chatVisible]);
 
-  const salir = async () => { setChatAbierto(false); setChatMontado(false); await cerrarSesionUsuario(); navigate('/empleos', { replace: true }); };
+  const salir = async () => {
+    try { await cerrarSesionUsuario(); setChatAbierto(false); setChatMontado(false); navigate('/empleos', { replace: true }); }
+    catch (error) { avisar(error.message, 'error'); }
+  };
   const navegarProtegido = (e, destino) => {
     if (usuarioId) return;
     e.preventDefault();
@@ -195,7 +206,7 @@ export default function App() {
       <Route path="/*" element={<>
         <header className="bg-white border-b border-slate-200 sticky top-0 z-40"><nav className="max-w-6xl mx-auto px-5 flex flex-wrap items-center gap-2">
           <NavLink to="/empleos" className={claseEnlace}><Briefcase size={18} className="text-slate-400"/>Buscar empleos</NavLink>
-          <NavLink to="/recomendaciones" onClick={(e) => navegarProtegido(e, 'Mis recomendaciones')} className={claseEnlace}><Sparkles size={18} className="text-slate-400"/>Mis recomendaciones</NavLink>
+          <NavLink to="/recomendaciones" onClick={(e) => navegarProtegido(e, 'Mis recomendaciones')} className={claseEnlace}><Target size={18} className="text-slate-400"/>Mis recomendaciones</NavLink>
           <MenuPostulaciones key={usuarioId || "anonimo"} usuarioId={usuarioId} proteger={navegarProtegido}/>
           <NavLink to="/cvs" onClick={(e) => navegarProtegido(e, 'Mis CV')} className={claseEnlace}><FileText size={18}/>Mis CV</NavLink>
           {usuarioId
@@ -222,6 +233,6 @@ export default function App() {
       </>}/>
     </Routes></Suspense>
     <AvisosGlobales/>
-    <ModalAutenticacion abierto={modal.abierto} motivo={modal.motivo} onCerrar={cerrarModal} onExito={cerrarModal}/>
+    <ModalAutenticacion abierto={modal.abierto && !pantallaAutenticacion && !usuarioId} motivo={modal.motivo} onCerrar={cerrarModal} onExito={cerrarModal}/>
   </>;
 }

@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import axios from 'axios';
+import { clienteHttp as axios } from '../services/clienteHttp';
 import { useLocation, useSearchParams } from 'react-router-dom';
 import { notificarCambioOfertas } from '../services/postulacionesService';
 import { ChevronDown, ChevronUp, LoaderCircle, Save, Settings2 } from 'lucide-react';

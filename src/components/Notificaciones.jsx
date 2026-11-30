@@ -70,7 +70,7 @@ function accesoNotificacion(n) {
   if (['N03', 'N04'].includes(n.evento)) return id ? [n.evento === 'N04' ? 'Revisar cambios del CV' : 'Revisar propuesta', `/postulaciones/aprobaciones?preparacion=${id}`] : null;
   if (n.evento === 'N05') return id ? ['Ver preparación', null, n.referenciaId] : null;
   if (n.evento === 'N10') return id ? ['Ver oferta', `/empleos?oferta=${id}`] : null;
-  if (n.evento === 'N11') return ['Seguridad de la cuenta', '/perfil/seguridad'];
+  if (n.evento === 'N11') return null; // Aviso informativo: no volver a cambiar la contraseña.
   if (n.evento === 'N12') return id ? ['Ver currículum', `/cvs?cv=${id}`] : null;
   if (n.evento === 'N13') return ['Ver perfil laboral', '/perfil/laboral'];
 
@@ -302,7 +302,7 @@ export default function Notificaciones() {
       {noLeidas > 0 && <span className="absolute right-0.5 top-0.5 flex h-4 min-w-4 items-center justify-center rounded-full bg-red-600 px-1 text-[10px] font-bold text-white ring-2 ring-white">{noLeidas > 99 ? '99+' : noLeidas}</span>}
       {error && noLeidas === 0 && <span className="absolute right-1 top-1 h-2 w-2 rounded-full bg-amber-500 ring-2 ring-white"/>}
     </button>
-    {abierto && <section id={panelId} aria-label="Panel de notificaciones" className="fixed inset-x-3 top-16 z-50 overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-xl sm:absolute sm:inset-x-auto sm:right-0 sm:top-full sm:mt-2 sm:w-96">
+    {abierto && <section id={panelId} aria-label="Panel de notificaciones" className="fixed right-3 top-16 z-50 w-[min(24rem,calc(100vw_-_1.5rem))] overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-xl sm:absolute sm:right-0 sm:top-full sm:mt-2">
       <header className="border-b border-primary-100 bg-primary-50/60 px-4 py-3">
         <div className="flex items-center justify-between gap-2">
           <div className="flex items-center gap-2"><Bell size={18} className="text-primary-600"/><h2 className="font-bold text-slate-900">Notificaciones</h2></div>
