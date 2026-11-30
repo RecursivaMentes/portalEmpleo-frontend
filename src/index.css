@@ -58,3 +58,72 @@
 @media (prefers-reduced-motion: reduce) {
   .borde-ia { animation: none; }
 }
+
+/* Espacio desplazable para que el agente flotante no tape las últimas tarjetas. */
+.contenido-con-agente { padding-bottom: calc(var(--alto-agente-ia, 120px) + 2rem); }
+
+/* Jerarquía de acciones. Los colores de secciones y estados no se reemplazan.
+   Las acciones informativas no compiten con las operaciones que cambian datos. */
+.accion-principal, .accion-secundaria, .accion-informativa, .accion-peligro,
+.accion-peligro-confirmar, .accion-ia-principal, .accion-ia-secundaria, .accion-positiva {
+  border: 1px solid transparent;
+  border-radius: .5rem;
+  font-weight: 600;
+  box-shadow: none;
+  transition: background-color .15s, color .15s, border-color .15s, box-shadow .15s;
+}
+.accion-principal { background: var(--color-primary-600); color: white; border-color: var(--color-primary-600); }
+.accion-principal:hover:not(:disabled) { background: var(--color-primary-700); }
+.accion-secundaria { background: white; color: #334155; border-color: #cbd5e1; }
+.accion-secundaria:hover:not(:disabled) { background: #f1f5f9; border-color: #94a3b8; }
+.accion-informativa { background: #f8fafc; color: #475569; border-color: #e2e8f0; font-weight: 500; }
+.accion-informativa:hover:not(:disabled) { background: #eff6ff; color: var(--color-primary-700); border-color: #bfdbfe; }
+.accion-peligro { background: #fff; color: #b91c1c; border-color: #fecaca; }
+.accion-peligro:hover:not(:disabled) { background: #fef2f2; border-color: #f87171; }
+.accion-peligro-confirmar { background: #b91c1c; color: white; border-color: #b91c1c; }
+.accion-peligro-confirmar:hover:not(:disabled) { background: #991b1b; }
+.accion-positiva { background: #ecfdf5; color: #047857; border-color: #a7f3d0; }
+.accion-positiva:hover:not(:disabled) { background: #d1fae5; }
+/* Misma identidad IA, dos niveles de énfasis. El borde incluye acentos fríos y cálidos. */
+.accion-ia-principal, .borde-ia.accion-ia-principal {
+  border: 1px solid transparent;
+  background: linear-gradient(115deg,#4338ca,#6d28d9 70%,#7e22ce) padding-box,
+              linear-gradient(110deg,#38bdf8,#818cf8 33%,#a78bfa 65%,#e879f9) border-box;
+  color: white;
+}
+.accion-ia-principal:hover:not(:disabled), .borde-ia.accion-ia-principal:hover:not(:disabled) {
+  background: linear-gradient(115deg,#3730a3,#5b21b6 70%,#6b21a8) padding-box,
+              linear-gradient(110deg,#38bdf8,#818cf8,#c084fc,#e879f9) border-box;
+  box-shadow: 0 2px 8px #7c3aed26;
+}
+.accion-ia-secundaria, .borde-ia.accion-ia-secundaria {
+  border: 1px solid transparent;
+  background: linear-gradient(110deg,#f8fafc,#faf5ff 68%,#fdf4ff) padding-box,
+              linear-gradient(110deg,#a5d8f5,#a5b4fc 33%,#c4b5fd 65%,#f0abfc) border-box;
+  color: #5b21b6;
+}
+.accion-ia-secundaria:hover:not(:disabled), .borde-ia.accion-ia-secundaria:hover:not(:disabled) {
+  background: linear-gradient(110deg,#eef2ff,#f3e8ff,#fae8ff) padding-box,
+              linear-gradient(110deg,#38bdf8,#818cf8,#c084fc,#e879f9) border-box;
+}
+.accion-ia-principal.accion-ia-icono { border-radius: 9999px; }
+/* Acceso discreto frente a navegación de seguimiento o acción secundaria. */
+.accion-enlace, .accion-navegacion {
+  border: 1px solid transparent;
+  border-radius: .5rem;
+  box-shadow: none;
+  transition: background-color .15s, color .15s, border-color .15s;
+}
+.accion-enlace { background: transparent; color: #475569; font-weight: 500; }
+.accion-enlace:hover:not(:disabled) { background: #f1f5f9; color: var(--color-primary-700); text-decoration: underline; text-underline-offset: 3px; }
+.accion-navegacion { background: #eff6ff; color: var(--color-primary-700); border-color: #bfdbfe; font-weight: 600; }
+.accion-navegacion:hover:not(:disabled) { background: #dbeafe; border-color: #93c5fd; }
+:is(.accion-enlace,.accion-navegacion):focus-visible { outline: 2px solid #6366f1; outline-offset: 2px; }
+:is(.accion-enlace,.accion-navegacion):disabled { opacity: .5; cursor: not-allowed; }
+/* En Mis CV: edición y gestión antes que las consultas. */
+.acciones-cv > .accion-principal, .acciones-cv > .accion-peligro { grid-column: span 2; }
+/* El efecto brillante identifica IA, no otorga jerarquía por sí mismo. */
+.borde-ia.accion-ia-principal, .borde-ia.accion-ia-secundaria { animation: none; box-shadow: none; }
+.borde-ia.accion-ia-principal:hover:not(:disabled), .borde-ia.accion-ia-secundaria:hover:not(:disabled) { box-shadow: none; filter: none; }
+:is(.accion-principal,.accion-secundaria,.accion-informativa,.accion-peligro,.accion-peligro-confirmar,.accion-ia-principal,.accion-ia-secundaria,.accion-positiva):focus-visible { outline: 2px solid #6366f1; outline-offset: 2px; }
+:is(.accion-principal,.accion-secundaria,.accion-informativa,.accion-peligro,.accion-peligro-confirmar,.accion-ia-principal,.accion-ia-secundaria,.accion-positiva):disabled { opacity: .5; cursor: not-allowed; }

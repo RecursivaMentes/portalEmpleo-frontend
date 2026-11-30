@@ -271,23 +271,27 @@ export default function Recomendaciones({
     }
 
     let activo = true;
+    let controlador = null;
 
     async function cargar() {
+      controlador?.abort();
+      const consulta = new AbortController();
+      controlador = consulta;
       setCargando(true);
       setError("");
 
       try {
         const datos =
-          await obtenerRecomendaciones(usuarioId);
+          await obtenerRecomendaciones(usuarioId, consulta.signal);
 
-        if (activo) {
+        if (activo && !consulta.signal.aborted) {
           setRecomendaciones(
             Array.isArray(datos) ? datos : []
           );
         }
 
       } catch {
-        if (activo) {
+        if (activo && !consulta.signal.aborted) {
           setError(
             "No se pudieron obtener las recomendaciones laborales"
           );
@@ -296,7 +300,7 @@ export default function Recomendaciones({
         }
 
       } finally {
-        if (activo) {
+        if (activo && !consulta.signal.aborted) {
           setCargando(false);
         }
       }
@@ -306,8 +310,11 @@ export default function Recomendaciones({
       if (activo) cargar();
     });
 
+    const recuperar = e => { if (['recomendaciones', 'empleos', 'usuarios'].includes(e.detail?.servicio) && activo) cargar(); };
+    window.addEventListener('recursiva:servicio-recuperado', recuperar);
     return () => {
-      activo = false;
+      activo = false; controlador?.abort();
+      window.removeEventListener('recursiva:servicio-recuperado', recuperar);
     };
 
   }, [usuarioId]);
@@ -515,7 +522,7 @@ export default function Recomendaciones({
         <div className="mb-4 flex flex-wrap items-center gap-2" aria-label="Vista de recomendaciones">
           <button type="button" aria-pressed={!mostrarExcluidas} onClick={() => { setMostrarExcluidas(false); setPagina(1); }} className={`rounded-lg border px-3 py-2 text-xs font-semibold cursor-pointer ${!mostrarExcluidas ? 'border-primary-600 bg-primary-600 text-white' : 'border-primary-200 bg-white text-primary-700 hover:bg-primary-50'}`}>Recomendaciones ({activas.length})</button>
           <button type="button" aria-pressed={mostrarExcluidas} onClick={() => { setMostrarExcluidas(true); setPagina(1); setCompatibilidadMinima(0); }} className={`rounded-lg border px-3 py-2 text-xs font-semibold cursor-pointer ${mostrarExcluidas ? 'border-rose-700 bg-rose-700 text-white' : 'border-rose-200 bg-rose-50 text-rose-700 hover:bg-rose-100'}`}>No me interesan ({descartadas.length})</button>
-          {mostrarExcluidas && <p className="text-xs text-slate-600">Estas ofertas no serán seleccionadas por el agente. Usá «Volver a incluir» para recuperarlas.</p>}
+          {mostrarExcluidas && <p className="text-xs text-slate-600">Estas ofertas no serán seleccionadas por el agente. Usá «Me interesa» para recuperarlas.</p>}
         </div>
         {/* LISTADO DE RECOMENDACIONES */}
 
@@ -805,7 +812,7 @@ export default function Recomendaciones({
                         onClick={() =>
                           setOfertaSeleccionada(empleo)
                         }
-                        className="inline-flex w-full
+                        className="accion-enlace inline-flex w-full
                           items-center justify-center gap-2
                           rounded-lg bg-primary-50
                           hover:bg-primary-100 text-primary-700
@@ -880,7 +887,7 @@ export default function Recomendaciones({
                 onClick={() =>
                   setPagina(paginaActual + 1)
                 }
-                className="rounded-lg bg-primary-600
+                className="accion-secundaria rounded-lg bg-primary-600
                   text-white px-3 py-2 hover:bg-primary-700
                   disabled:opacity-40
                   disabled:cursor-not-allowed

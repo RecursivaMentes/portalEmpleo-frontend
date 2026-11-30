@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import axios from 'axios';
-import { useSearchParams } from 'react-router-dom';
+import { useLocation, useSearchParams } from 'react-router-dom';
 import { notificarCambioOfertas } from '../services/postulacionesService';
 import { ChevronDown, ChevronUp, LoaderCircle, Save, Settings2 } from 'lucide-react';
 
@@ -16,6 +16,7 @@ const errorApi = (err) => err.response?.data?.message || err.response?.data?.men
 
 export default function ConfiguracionAgenteCompacta({ alGuardar }) {
   const [parametros, setParametros] = useSearchParams();
+  const { key: claveNavegacion } = useLocation();
   const abrirConfiguracion = parametros.get('configuracion') === '1';
   const [expandidaLocal, setExpandidaLocal] = useState(false);
   const expandida = abrirConfiguracion || expandidaLocal;
@@ -26,7 +27,7 @@ export default function ConfiguracionAgenteCompacta({ alGuardar }) {
       document.getElementById('configuracion-agente')?.scrollIntoView({ block: 'start', behavior: 'smooth' });
     });
     return () => window.cancelAnimationFrame(cuadro);
-  }, [abrirConfiguracion]);
+  }, [abrirConfiguracion, claveNavegacion]);
 
   function alternarConfiguracion() {
     setExpandidaLocal(!expandida);
@@ -124,7 +125,7 @@ export default function ConfiguracionAgenteCompacta({ alGuardar }) {
           <p className="mt-1">Las postulaciones que solicitás por tu cuenta no consumen el cupo autónomo. «No me interesa» evita que se vuelva a seleccionar una oferta automáticamente.</p>
         </div>
         {error && <p role="alert" className="rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-700">{error}</p>}
-        <div className="flex justify-end"><button type="submit" disabled={guardando || JSON.stringify(datos) === original} className="inline-flex cursor-pointer items-center gap-2 rounded-lg bg-primary-600 px-4 py-2 text-sm font-semibold text-white hover:bg-primary-700 disabled:cursor-not-allowed disabled:opacity-50">{guardando ? <LoaderCircle size={16} className="animate-spin"/> : <Save size={16}/>}Guardar cambios</button></div>
+        <div className="flex justify-end"><button type="submit" disabled={guardando || JSON.stringify(datos) === original} className="accion-principal inline-flex cursor-pointer items-center gap-2 rounded-lg bg-primary-600 px-4 py-2 text-sm font-semibold text-white hover:bg-primary-700 disabled:cursor-not-allowed disabled:opacity-50">{guardando ? <LoaderCircle size={16} className="animate-spin"/> : <Save size={16}/>}Guardar cambios</button></div>
       </form>}
     </div>}
   </section>;

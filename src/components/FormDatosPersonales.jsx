@@ -119,8 +119,8 @@ export default function FormDatosPersonales({ actualizar = false, onRegistrado, 
             {error && <div role="alert" className="rounded-xl border border-red-200 bg-red-50 p-3 text-sm text-red-700">{error}</div>}
             {exito && <div role="status" className="rounded-xl border border-emerald-200 bg-emerald-50 p-3 text-sm text-emerald-700">{exito}</div>}
             <div className="flex flex-wrap gap-3 pt-2">
-              <button type="submit" disabled={guardando || (actualizar && !modificado)} className="inline-flex items-center justify-center gap-2 rounded-xl bg-primary-600 px-5 py-3 font-semibold text-white hover:bg-primary-700 disabled:opacity-50 cursor-pointer">{guardando && <LoaderCircle size={18} className="animate-spin" />}{actualizar ? 'Guardar cambios' : 'Registrarme'}</button>
-              {actualizar && <button type="button" disabled={!modificado || guardando} onClick={() => { setDatos({ ...original }); setErrores({}); setError(''); }} className="rounded-xl bg-slate-100 px-5 py-3 text-slate-700 disabled:opacity-50 cursor-pointer">Descartar</button>}
+              <button type="submit" disabled={guardando || (actualizar && !modificado)} className="accion-principal inline-flex items-center justify-center gap-2 rounded-xl bg-primary-600 px-5 py-3 font-semibold text-white hover:bg-primary-700 disabled:opacity-50 cursor-pointer">{guardando && <LoaderCircle size={18} className="animate-spin" />}{actualizar ? 'Guardar cambios' : 'Registrarme'}</button>
+              {actualizar && <button type="button" disabled={!modificado || guardando} onClick={() => { setDatos({ ...original }); setErrores({}); setError(''); }} className="accion-peligro rounded-xl bg-slate-100 px-5 py-3 text-slate-700 disabled:opacity-50 cursor-pointer">Descartar</button>}
               {onCancelar && <button type="button" disabled={guardando} onClick={onCancelar} className="px-4 py-3 text-sm text-slate-600 cursor-pointer">Volver a iniciar sesión</button>}
             </div>
           </form>

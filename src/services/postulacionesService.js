@@ -1,10 +1,9 @@
 import axios from 'axios';
+import { crearClienteHttp } from './clienteHttp';
 import { obtenerUsuarioIdActual } from './usuariosService';
+import { consultaCompartida, limpiarConsultasCompartidas } from './consultasCompartidas';
 
-const api = axios.create({
-  baseURL: '/api/postulaciones',
-  withCredentials: true,
-});
+const api = crearClienteHttp('/api/postulaciones');
 
 const verificarSesion = () => {
   const usuarioId = obtenerUsuarioIdActual();
@@ -12,6 +11,7 @@ const verificarSesion = () => {
 };
 
 function errorLegible(error) {
+  if (axios.isCancel(error) || error.name === 'AbortError') return error;
   if (!error.response) return error instanceof Error && !error.isAxiosError ? error : new Error('No pudimos conectarnos con el servidor. Intentá nuevamente.');
   if (error.response.status === 401) return new Error('Tu sesión venció. Volvé a iniciar sesión.');
   if (error.response.status === 403) return new Error('No tenés permiso para realizar esta operación.');
@@ -29,14 +29,15 @@ async function ejecutar(metodo, ruta, datos, config = {}) {
   } catch (error) { throw errorLegible(error); }
 }
 
-export const misPostulaciones = (signal) => ejecutar('get', '/me', undefined, { signal });
+const lecturaCompartida = (ruta, signal) => consultaCompartida(`${obtenerUsuarioIdActual()}:${ruta}`, s => ejecutar('get', ruta, undefined, { signal: s }), signal);
+export const misPostulaciones = (signal) => lecturaCompartida('/me', signal);
 export const retirarPostulacion = (id) => actualizarOferta('post', '/' + encodeURIComponent(id) + '/estado', { estado: 'Retirada' }, 'retirar');
 export const eliminarPostulacionHistorial = (id) => actualizarOferta('delete', '/' + encodeURIComponent(id), undefined, 'eliminar');
 export const validarDisponibilidadManual = (empleoId) => ejecutar('get', `/ofertas/${encodeURIComponent(empleoId)}/disponibilidad-manual`);
 export const postularManualmente = (empleoId, cvId, textoPresentacion) => actualizarOferta('post', '/', {
   usuarioId: obtenerUsuarioIdActual(), empleoId, cvId, textoPresentacion: textoPresentacion.trim() || null,
 }, 'enviar');
-export const pendientes = (signal) => ejecutar('get', '/pendientes/me', undefined, { signal });
+export const pendientes = (signal) => lecturaCompartida('/pendientes/me', signal);
 export const agregarPendiente = (empleoId) => actualizarOferta('post', '/pendientes', { empleoId }, 'guardar');
 export const quitarPendiente = (empleoId) => actualizarOferta('delete', `/pendientes/${encodeURIComponent(empleoId)}`, undefined, 'quitar');
 export const ofertasDescartadas = () => ejecutar('get', '/descartadas/me');
@@ -45,6 +46,7 @@ export const restaurarOferta = (empleoId) => actualizarOferta('delete', `/descar
 
 export function notificarCambioOfertas(accion = 'actualizar') {
   limpiarCacheOfertas();
+  limpiarConsultasCompartidas();
   window.dispatchEvent(new CustomEvent('recursiva:ofertas-actualizadas', { detail: { accion } }));
 }
 
@@ -61,8 +63,9 @@ async function actualizarOferta(metodo, ruta, datos, accion) {
   }
 }
 export const solicitarPostulacionIA = (empleoId) => actualizarOferta('post', '/preparaciones/solicitar-con-ia', { empleoId }, 'solicitar-ia');
-export const preparaciones = (signal) => ejecutar('get', '/preparaciones/me', undefined, { signal });
-export const preparacionActiva = (signal) => ejecutar('get', '/preparaciones/activa/me', undefined, { signal });
+export const preparaciones = (signal) => lecturaCompartida('/preparaciones/me', signal);
+export const contarAprobaciones = (signal) => lecturaCompartida('/preparaciones/aprobaciones/count', signal);
+export const preparacionActiva = (signal) => lecturaCompartida('/preparaciones/activa/me', signal);
 export const adelantarEvaluacion = () => ejecutar('post', '/preparaciones/adelantar');
 export const obtenerPreparacion = (id, signal) => ejecutar('get', `/preparaciones/${encodeURIComponent(id)}`, undefined, { signal });
 export const compararCvIA = (id) => ejecutar('get', `/preparaciones/${encodeURIComponent(id)}/comparacion-cv-ia`);

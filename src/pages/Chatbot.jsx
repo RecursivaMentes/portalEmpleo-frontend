@@ -115,7 +115,7 @@ const Chatbot=({ onCerrar, peticion })=> {
 
             {/* PANEL IZQUIERDO: LISTA DE CHATS */}
             <aside className={`${panelAbierto ? 'flex' : 'hidden'} absolute inset-y-0 left-0 z-20 w-72 max-w-[85%] flex-col border-r border-slate-200 bg-white p-4 shadow-xl`}>
-                <button onClick={handleCrearNuevoChat} className="flex w-full cursor-pointer items-center justify-center gap-2 rounded-xl bg-gradient-to-r from-primary-600 to-accent-600 px-4 py-2.5 text-sm font-semibold text-white shadow-sm transition hover:opacity-90">
+                <button onClick={handleCrearNuevoChat} className="accion-principal flex w-full cursor-pointer items-center justify-center gap-2 rounded-xl bg-gradient-to-r from-primary-600 to-accent-600 px-4 py-2.5 text-sm font-semibold text-white shadow-sm transition hover:opacity-90">
                     <Plus size={18}/> Nuevo chat
                 </button>
                 <h3 className="mb-2 mt-6 px-2 text-xs font-semibold uppercase tracking-wide text-slate-400">Tus conversaciones</h3>
@@ -180,7 +180,7 @@ const Chatbot=({ onCerrar, peticion })=> {
                                     disabled={estaCargando}
                                     className="flex-1 rounded-full border border-slate-200 bg-slate-50 px-5 py-3 text-sm text-slate-800 outline-none transition focus:border-primary-400 focus:bg-white focus:ring-4 focus:ring-primary-100 disabled:opacity-60"
                                 />
-                                <button type="submit" disabled={estaCargando || !nuevoMensaje.trim()} aria-label="Enviar" className="flex h-11 w-11 cursor-pointer items-center justify-center rounded-full bg-primary-600 text-white transition hover:bg-primary-700 disabled:cursor-not-allowed disabled:opacity-40">
+                                <button type="submit" disabled={estaCargando || !nuevoMensaje.trim()} aria-label="Enviar" className="accion-ia-principal accion-ia-icono flex h-11 w-11 cursor-pointer items-center justify-center rounded-full disabled:cursor-not-allowed disabled:opacity-40">
                                     <Send size={18}/>
                                 </button>
                             </form>
@@ -192,7 +192,7 @@ const Chatbot=({ onCerrar, peticion })=> {
                         <h2 className="mt-5 text-xl font-bold text-slate-800">¿En qué te puedo ayudar?</h2>
                         <p className="mt-2 max-w-md text-sm text-slate-500">Creá una conversación nueva o elegí una existente para hablar con el asistente.</p>
                         {error && <p role="alert" className="mt-4 rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-700">{error}</p>}
-                        <button onClick={handleCrearNuevoChat} className="mt-6 flex cursor-pointer items-center gap-2 rounded-xl bg-primary-600 px-5 py-2.5 text-sm font-semibold text-white transition hover:bg-primary-700"><Plus size={18}/> Empezar un chat</button>
+                        <button onClick={handleCrearNuevoChat} className="accion-principal mt-6 flex cursor-pointer items-center gap-2 rounded-xl bg-primary-600 px-5 py-2.5 text-sm font-semibold text-white transition hover:bg-primary-700"><Plus size={18}/> Empezar un chat</button>
                     </div>
                 )}
             </section>

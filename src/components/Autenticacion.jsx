@@ -35,7 +35,7 @@ export function FormularioAutenticacion({ inicial = 'login', onExito }) {
         
         {error && <div role="alert" className="rounded-xl border border-red-200 bg-red-50 p-3 text-sm text-red-700">{error}</div>}
         {aviso && <div role="status" className="rounded-xl border border-emerald-200 bg-emerald-50 p-3 text-sm text-emerald-700">{aviso}</div>}
-        <button type="submit" disabled={cargando} className="w-full inline-flex justify-center items-center gap-2 rounded-xl bg-primary-600 px-5 py-3 font-semibold text-white hover:bg-primary-700 disabled:opacity-60 cursor-pointer">{cargando && <LoaderCircle size={18} className="animate-spin" />}Iniciar sesión</button>
+        <button type="submit" disabled={cargando} className="accion-principal w-full inline-flex justify-center items-center gap-2 rounded-xl bg-primary-600 px-5 py-3 font-semibold text-white hover:bg-primary-700 disabled:opacity-60 cursor-pointer">{cargando && <LoaderCircle size={18} className="animate-spin" />}Iniciar sesión</button>
       </form>
       <p className="mt-6 text-center text-sm text-slate-500">¿Todavía no tenés cuenta? <button type="button" className="text-primary-700 font-semibold cursor-pointer" onClick={() => { setModo('registro'); setError(''); }}>Registrate</button></p>
     </div>

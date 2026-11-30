@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useSearchParams } from "react-router-dom";
 import { Banknote, MapPin, CodeXml, ArrowRight } from "lucide-react";
 import SearchBar from "../components/SearchBar";
@@ -54,26 +54,31 @@ export default function Empleos({ onSolicitarLogin }) {
     if (idOferta) setParametros(actual => { const siguiente = new URLSearchParams(actual); siguiente.delete('oferta'); return siguiente; }, { replace: true });
   }
 
-  async function buscar(filtrosConsulta) {
+  const busquedaRef = useRef({ controlador: null, filtros: filtrosIniciales });
+  const buscar = useCallback(async (filtrosConsulta) => {
+    busquedaRef.current.controlador?.abort();
+    const controlador = new AbortController();
+    busquedaRef.current = { controlador, filtros: filtrosConsulta };
     setCargando(true);
     setError("");
-
     try {
-      const datos = await obtenerEmpleos(filtrosConsulta);
+      const datos = await obtenerEmpleos(filtrosConsulta, controlador.signal);
+      if (controlador.signal.aborted) return;
       setEmpleos(Array.isArray(datos) ? datos : []);
       setPagina(1);
     } catch (err) {
-      setError(err.message);
-      setEmpleos([]);
+      if (!controlador.signal.aborted) { setError(err.message); setEmpleos([]); }
     } finally {
-      setCargando(false);
+      if (!controlador.signal.aborted) setCargando(false);
     }
-  }
-
-  useEffect(() => {
-    // La consulta comienza tras el montaje, fuera del cuerpo sincrono del efecto.
-    Promise.resolve().then(() => buscar(filtrosIniciales));
   }, []);
+  useEffect(() => {
+    let activo = true;
+    const recuperar = e => { if (e.detail?.servicio === 'empleos') buscar(busquedaRef.current.filtros); };
+    Promise.resolve().then(() => { if (activo) buscar(filtrosIniciales); });
+    window.addEventListener('recursiva:servicio-recuperado', recuperar);
+    return () => { activo = false; busquedaRef.current.controlador?.abort(); window.removeEventListener('recursiva:servicio-recuperado', recuperar); };
+  }, [buscar]);
 
   const porPagina = 16;
   const totalPaginas = Math.max(1, Math.ceil(empleos.length / porPagina));
@@ -198,7 +203,7 @@ export default function Empleos({ onSolicitarLogin }) {
                       <li className="flex items-start gap-1.5"><Banknote size={15} className="shrink-0 text-emerald-600"/><span className="font-semibold text-emerald-700">{remuneracion}</span></li>
                     </ul>
                     <div className="mt-auto flex flex-col gap-1 pt-2">
-                      <button type="button" onClick={() => setEmpleoSeleccionado(empleo)} className="inline-flex w-full items-center justify-center gap-2 rounded-lg bg-primary-50 px-3 py-2 text-xs font-semibold text-primary-700 hover:bg-primary-100 cursor-pointer">Ver oferta <ArrowRight size={14}/></button>
+                      <button type="button" onClick={() => setEmpleoSeleccionado(empleo)} className="accion-enlace inline-flex w-full items-center justify-center gap-2 rounded-lg bg-primary-50 px-3 py-2 text-xs font-semibold text-primary-700 hover:bg-primary-100 cursor-pointer">Ver oferta <ArrowRight size={14}/></button>
                       <div className="text-[12px] [&_button]:!text-[12px] [&_button]:!py-1.5 [&_button]:!px-2 [&_button]:!min-h-0 [&_button]:!h-auto"><AccionesPostulacion empleo={empleo} onSolicitarLogin={onSolicitarLogin}/></div>
                     </div>
                   </article>
@@ -209,7 +214,7 @@ export default function Empleos({ onSolicitarLogin }) {
           {!cargando && !error && totalPaginas > 1 && <nav aria-label="Paginación de empleos" className="mt-4 flex items-center justify-center gap-3 text-sm">
             <button type="button" disabled={paginaActual === 1} onClick={() => setPagina(paginaActual - 1)} className="rounded-lg border border-slate-200 bg-white px-3 py-2 text-slate-700 hover:bg-slate-100 disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer">Anterior</button>
             <span className="text-slate-600" aria-live="polite">Página {paginaActual} de {totalPaginas}</span>
-            <button type="button" disabled={paginaActual === totalPaginas} onClick={() => setPagina(paginaActual + 1)} className="rounded-lg bg-primary-600 px-3 py-2 text-white hover:bg-primary-700 disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer">Siguiente</button>
+            <button type="button" disabled={paginaActual === totalPaginas} onClick={() => setPagina(paginaActual + 1)} className="accion-secundaria rounded-lg bg-primary-600 px-3 py-2 text-white hover:bg-primary-700 disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer">Siguiente</button>
           </nav>}
         </section>
       </div>

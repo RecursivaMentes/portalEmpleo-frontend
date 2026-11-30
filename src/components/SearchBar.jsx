@@ -111,7 +111,7 @@ export default function SearchBar({
 
         <button
           type="submit"
-          className="inline-flex items-center justify-center gap-2 bg-primary-600 hover:bg-primary-700 text-white px-6 py-2.5 rounded-lg text-sm font-semibold shadow-sm transition cursor-pointer"
+          className="accion-principal inline-flex items-center justify-center gap-2 bg-primary-600 hover:bg-primary-700 text-white px-6 py-2.5 rounded-lg text-sm font-semibold shadow-sm transition cursor-pointer"
         >
           <span>🔎</span>
           Buscar empleos

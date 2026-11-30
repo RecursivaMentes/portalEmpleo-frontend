@@ -1,9 +1,9 @@
 const API_URL = import.meta.env.VITE_RECOMENDACIONES_API_URL;
 const USUARIOS_URL = import.meta.env.VITE_USUARIOS_API_URL;
 
-export async function obtenerRecomendaciones(usuarioId) {
+export async function obtenerRecomendaciones(usuarioId, signal) {
   const fetchOptions = {
-    credentials: "include",
+    credentials: "include", signal,
   };
 
   let id = usuarioId;

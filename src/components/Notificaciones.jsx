@@ -7,6 +7,7 @@ import { obtenerEmpleos } from '../services/empleosService';
 import { obtenerCvs } from '../services/cvsService';
 import { obtenerNotificaciones,
   marcarNotificacionComoLeida, marcarTodasComoLeidas } from '../services/notificacionesService';
+import { canalDisponible } from '../services/signalrService';
 
 const tipos = {
   Postulacion: { icono: BriefcaseBusiness, nombre: 'Postulación', color: 'bg-emerald-100 text-emerald-700' },
@@ -27,7 +28,7 @@ const acciones = new Set(['N03', 'N04']);
 const estadosPost = { N06: 'EnRevision', N07: 'Entrevista', N08: 'Aceptada', N09: 'Rechazada' };
 const grupos = { N01: 'post', N02: 'post', N06: 'post', N07: 'post', N08: 'post', N09: 'post', N03: 'prep', N04: 'prep', N05: 'prep', N10: 'oferta', N12: 'cv', N14: 'cupo' };
 async function consultarVigencia(lista, signal) {
-  const consultas = { post: () => misPostulaciones(signal), prep: () => preparaciones(signal), oferta: () => obtenerEmpleos(), cv: () => obtenerCvs(), cupo: () => preparacionActiva(signal) };
+  const consultas = { post: () => misPostulaciones(signal), prep: () => preparaciones(signal), oferta: () => obtenerEmpleos({}, signal), cv: () => obtenerCvs(), cupo: () => preparacionActiva(signal) };
   const claves = [...new Set(lista.map(n => grupos[n.evento]).filter(Boolean))];
   const respuestas = Object.fromEntries(await Promise.all(claves.map(async clave => {
     try { return [clave, await consultas[clave]()]; } catch { return [clave, undefined]; }
@@ -57,6 +58,8 @@ async function consultarVigencia(lista, signal) {
   });
 }
 function accesoNotificacion(n) {
+  // La configuracion siempre se puede consultar, incluso si el cupo ya se libero.
+  if (n.evento === 'N14') return ['Ver configuración', '/postulaciones/pendientes?configuracion=1'];
   if (n.vigencia === 'No disponible' || n.vigencia === 'Sin confirmar') return null;
   if (acciones.has(n.evento) && n.vigencia === 'Resuelta') {
     if (n.postulacionId) return ['Ver postulación', `/postulaciones/realizadas?postulacion=${encodeURIComponent(n.postulacionId)}`];
@@ -70,7 +73,7 @@ function accesoNotificacion(n) {
   if (n.evento === 'N11') return ['Seguridad de la cuenta', '/perfil/seguridad'];
   if (n.evento === 'N12') return id ? ['Ver currículum', `/cvs?cv=${id}`] : null;
   if (n.evento === 'N13') return ['Ver perfil laboral', '/perfil/laboral'];
-  if (n.evento === 'N14') return ['Ver configuración', '/postulaciones/configuracion'];
+
   return null;
 }
 function formatearFecha(fecha) {
@@ -112,7 +115,7 @@ export default function Notificaciones() {
     const nuevas = datos.filter(n => !n.leido && !anteriores.has(n.id) && n.evento !== 'N01');
     if (!nuevas.length) return;
     const n = nuevas[0];
-    const tipo = ['N03','N04','N14'].includes(n.evento) ? 'advertencia' : n.evento === 'N05' ? 'error' : ['N02','N12','N13'].includes(n.evento) ? 'ia' : ['N07','N08'].includes(n.evento) ? 'exito' : 'info';
+    const tipo = 'notificacion';
     window.dispatchEvent(new CustomEvent('recursiva:aviso', { detail: { mensaje: nuevas.length > 1 ? `${nuevas.length} nuevas notificaciones. ${n.mensaje}` : n.mensaje, tipo, titulo: 'Nueva notificación', duracion: 5000, abrirNotificaciones: true } }));
   }, []);
 
@@ -138,7 +141,7 @@ export default function Notificaciones() {
         consultadoRef.current = true;
         setConsultado(true);
       } else {
-        const datos = await obtenerNotificaciones(false, controlador.signal);
+        const datos = await obtenerNotificaciones(true, controlador.signal);
         if (controlador.signal.aborted) return;
         mostrarNuevas(datos);
         setNoLeidas(datos.filter(n => !n.leido).length);
@@ -164,17 +167,36 @@ export default function Notificaciones() {
       }
     };
     const inicio = window.setTimeout(actualizar, 0);
-    const intervalo = window.setInterval(actualizar, 30000);
+    let ultima = Date.now(), pendiente = null;
+    const refrescar = () => {
+      window.clearTimeout(pendiente);
+      if (!montadoRef.current || document.visibilityState === 'hidden') return;
+      if (consultaRef.current || accionRef.current) { pendiente = window.setTimeout(refrescar, 250); return; }
+      actualizar();
+    };
+    const tiempoReal = (e) => {
+      if (e.detail?.canal === 'notificaciones' || (abiertoRef.current && e.detail?.canal === 'postulaciones' && e.detail?.tipo === 'datos')) {
+        ultima = Date.now(); refrescar();
+      }
+    };
+    const recuperar = e => { if (e.detail?.servicio === 'usuarios') refrescar(); };
+    const intervalo = window.setInterval(() => {
+      if (!canalDisponible('notificaciones') || Date.now() - ultima >= 120000) { ultima = Date.now(); actualizar(); }
+    }, 30000);
+    window.addEventListener('recursiva:tiempo-real', tiempoReal);
+    window.addEventListener('recursiva:servicio-recuperado', recuperar);
     document.addEventListener('visibilitychange', recuperarVisibilidad);
     window.addEventListener('focus', recuperarVisibilidad);
     return () => {
       montadoRef.current = false;
       window.clearTimeout(inicio);
-      window.clearInterval(intervalo);
+      window.clearInterval(intervalo); window.clearTimeout(pendiente);
       consultaRef.current?.abort(); accionRef.current?.abort();
       consultaRef.current = null; accionRef.current = null;
       document.removeEventListener('visibilitychange', recuperarVisibilidad);
       window.removeEventListener('focus', recuperarVisibilidad);
+      window.removeEventListener('recursiva:tiempo-real', tiempoReal);
+      window.removeEventListener('recursiva:servicio-recuperado', recuperar);
     };
   }, [actualizar]);
 
@@ -216,6 +238,10 @@ export default function Notificaciones() {
 
   async function abrirReferencia(n) {
     if (accionRef.current) return;
+    if (n.evento === 'N14') {
+      await marcarLeidas(n, '/postulaciones/pendientes?configuracion=1');
+      return;
+    }
     let actual = n;
     try {
       if (grupos[n.evento] === 'prep' && n.referenciaId) {
@@ -310,7 +336,7 @@ export default function Notificaciones() {
                 <p className={`mt-1 whitespace-pre-wrap break-words text-sm leading-relaxed ${n.leido ? 'text-slate-500' : 'font-medium text-slate-800'}`}>{n.mensaje}</p>
                 {formatearFecha(n.fecha) && <time dateTime={n.fecha} className="mt-2 block text-[11px] text-slate-500">{formatearFecha(n.fecha)}</time>}
                 {n.vigencia && n.vigencia !== 'Vigente' && <p className="mt-1 text-xs font-medium text-slate-500">{n.vigencia}</p>}
-                {(acceso || grupos[n.evento]) && <button type="button" disabled={ocupado} onClick={() => abrirReferencia(n)} className="mt-2 inline-flex items-center gap-1 rounded-lg bg-primary-50 px-2 py-1 text-xs font-semibold text-primary-700 hover:bg-primary-100 disabled:opacity-50 cursor-pointer">{acceso?.[0] || "Consultar detalle"} <ArrowRight size={13}/></button>}
+                {(acceso || grupos[n.evento]) && <button type="button" disabled={ocupado} onClick={() => abrirReferencia(n)} className="accion-informativa mt-2 inline-flex items-center gap-1 rounded-lg bg-primary-50 px-2 py-1 text-xs font-semibold text-primary-700 hover:bg-primary-100 disabled:opacity-50 cursor-pointer">{acceso?.[0] || "Consultar detalle"} <ArrowRight size={13}/></button>}
               </div>
               {!n.leido && <button type="button" title="Marcar como leída" aria-label={`Marcar como leída: ${n.mensaje}`} disabled={ocupado} onClick={() => marcarLeidas(n)} className="shrink-0 rounded-lg p-2 text-primary-700 hover:bg-primary-100 cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed">{procesando === n.id ? <LoaderCircle size={16} className="animate-spin"/> : <Check size={16}/>}</button>}
             </article>;

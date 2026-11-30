@@ -1,7 +1,8 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { CheckCircle2, AlertCircle, AlertTriangle, Info, Sparkles, MinusCircle, X } from 'lucide-react';
+import { CheckCircle2, AlertCircle, AlertTriangle, Info, Sparkles, MinusCircle, Bell, X } from 'lucide-react';
 
 const criterios = {
+  notificacion: { duracion: 5000, icono: Bell, borde: 'border-primary-200', color: 'text-primary-600' },
   exito: { duracion: 3000, icono: CheckCircle2, borde: 'border-emerald-200', color: 'text-emerald-600' },
   info: { duracion: 4000, icono: Info, borde: 'border-sky-200', color: 'text-sky-700' },
   advertencia: { duracion: 7000, icono: AlertTriangle, borde: 'border-amber-300', color: 'text-amber-700' },

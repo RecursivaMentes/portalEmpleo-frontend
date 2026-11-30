@@ -1,4 +1,4 @@
-import axios from "axios";
+import { clienteHttp as axios } from "./clienteHttp";
 
 const API_CVS = "/api/cvs";
 const API_GENERACION = "/api/generacion-cv";

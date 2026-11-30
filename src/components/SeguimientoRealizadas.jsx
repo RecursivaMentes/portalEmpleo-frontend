@@ -57,8 +57,8 @@ export function AccionesSeguimiento({ item, onActualizar }) {
     }
   }
   return <>
-    {puedeRetirar && <button type="button" disabled={ocupado} onClick={() => setAccion('retirar')} className="ml-2 mt-2 rounded-xl border border-amber-200 px-4 py-2.5 text-sm font-semibold text-amber-800 hover:bg-amber-50 disabled:opacity-50">Retirar postulación</button>}
-    {puedeEliminar && <button type="button" disabled={ocupado} onClick={() => setAccion('eliminar')} className="ml-2 mt-2 rounded-xl border border-red-200 px-4 py-2.5 text-sm font-semibold text-red-700 hover:bg-red-50 disabled:opacity-50">{ocupado ? <LoaderCircle size={16} className="inline animate-spin"/> : null} Eliminar del historial</button>}
+    {puedeRetirar && <button type="button" disabled={ocupado} onClick={() => setAccion('retirar')} className="accion-peligro ml-2 mt-2 rounded-xl border border-amber-200 px-4 py-2.5 text-sm font-semibold text-amber-800 hover:bg-amber-50 disabled:opacity-50">Retirar postulación</button>}
+    {puedeEliminar && <button type="button" disabled={ocupado} onClick={() => setAccion('eliminar')} className="accion-peligro ml-2 mt-2 rounded-xl border border-red-200 px-4 py-2.5 text-sm font-semibold text-red-700 hover:bg-red-50 disabled:opacity-50">{ocupado ? <LoaderCircle size={16} className="inline animate-spin"/> : null} Eliminar del historial</button>}
     <ConfirmacionAccion abierto={!!accion} titulo={accion === 'retirar' ? 'Retirar postulación' : 'Eliminar del historial'} mensaje={accion === 'retirar' ? 'La postulación quedará retirada y se conservará en el historial. El agente no volverá a seleccionarla hasta que la vuelvas a incluir.' : 'La postulación y su documento enviado se eliminarán del registro. Podrás postularte manualmente si la oferta sigue disponible, o volver a incluirla para el agente.'} confirmar={accion === 'retirar' ? 'Retirar' : 'Eliminar del historial'} peligro ocupado={ocupado} onConfirmar={confirmar} onCancelar={() => setAccion('')}/>
   </>;
 }

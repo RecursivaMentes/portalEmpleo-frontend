@@ -85,7 +85,7 @@ export default function ConfiguracionPostulaciones() {
         <p className="text-xs text-slate-500">Las preferencias laborales y la zona horaria existentes se conservarán al guardar.</p>
         {error && <p role="alert" className="rounded-xl border border-red-200 bg-red-50 p-4 text-sm text-red-700">{error}</p>}
 
-        <div className="flex justify-end"><button type="submit" disabled={guardando || JSON.stringify(datos) === original} className="inline-flex items-center gap-2 rounded-xl bg-primary-600 px-5 py-3 text-sm font-semibold text-white disabled:opacity-50">{guardando ? <LoaderCircle size={17} className="animate-spin"/> : <Save size={17}/>}Guardar configuración</button></div>
+        <div className="flex justify-end"><button type="submit" disabled={guardando || JSON.stringify(datos) === original} className="accion-principal inline-flex items-center gap-2 rounded-xl bg-primary-600 px-5 py-3 text-sm font-semibold text-white disabled:opacity-50">{guardando ? <LoaderCircle size={17} className="animate-spin"/> : <Save size={17}/>}Guardar configuración</button></div>
       </form>}</div>
   </main>;
 }

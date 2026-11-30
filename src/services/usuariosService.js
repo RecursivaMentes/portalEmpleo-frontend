@@ -1,16 +1,14 @@
-import axios from 'axios';
+import { crearClienteHttp } from './clienteHttp';
 
-const API_URL = import.meta.env.VITE_USUARIOS_API_URL;
+// En desarrollo se utiliza el mismo origen y el proxy de Vite, también para la cookie JWT.
+const API_URL = import.meta.env.DEV ? '' : import.meta.env.VITE_USUARIOS_API_URL;
 
 let usuarioIdEnMemoria = null;
 
 export const obtenerUsuarioIdActual = () => usuarioIdEnMemoria;
 
 // Todas las peticiones con `api` incluirán las cookies automáticamente
-export const api = axios.create({
-  baseURL: API_URL,
-  withCredentials: true,
-});
+export const api = crearClienteHttp(API_URL);
 
 export function interpretarError(error, mensaje) {
   if (!error.response) {
@@ -66,17 +64,19 @@ export const registrarse = async (datos) => {
   }
 };
 
-export const obtenerDatosPersonales = async () => {
+export const obtenerDatosPersonales = async (signal) => {
   try {
-    const { data } = await api.get('/api/auth/profile');
-    console.log(JSON.stringify(data));
+    const { data } = await api.get('/api/auth/profile', { signal, timeout: 8000 });
+    if (signal?.aborted) throw new DOMException('Consulta cancelada', 'AbortError');
+    // No registrar datos personales en la consola.
     
     usuarioIdEnMemoria = data?.id ?? null;
     return data;
   } catch (error) {
-    usuarioIdEnMemoria = null;
+    if (signal?.aborted) throw error;
     if (error.response?.status === 401) {
-      throw new Error('La sesión venció. Volvé a iniciar sesión.');
+      usuarioIdEnMemoria = null;
+      throw interpretarError(error, 'La sesión venció. Volvé a iniciar sesión.');
     }
     throw interpretarError(error, 'No se pudieron obtener tus datos personales.');
   }

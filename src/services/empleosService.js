@@ -1,6 +1,6 @@
 const API_URL = import.meta.env.VITE_API_URL;
 
-export async function obtenerEmpleos(filtros = {}) {
+export async function obtenerEmpleos(filtros = {}, signal) {
   const params = new URLSearchParams();
 
   Object.entries(filtros).forEach(([clave, valor]) => {
@@ -10,7 +10,7 @@ export async function obtenerEmpleos(filtros = {}) {
   });
 
   const response = await fetch(
-    `${API_URL}/api/empleos?${params.toString()}`
+    `${API_URL}/api/empleos?${params.toString()}`, { signal }
   );
 
   if (!response.ok) {

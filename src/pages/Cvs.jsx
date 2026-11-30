@@ -401,7 +401,7 @@ export default function Cvs() {
               <button
                 type="button"
                 onClick={abrirNuevoCv}
-                className={botonPrimario}
+                className={`accion-principal ${botonPrimario}`}
               >
                 <Plus size={17} />
                 Crear CV
@@ -410,7 +410,7 @@ export default function Cvs() {
               <button
                 type="button"
                 onClick={abrirSubida}
-                className="inline-flex items-center gap-2 border border-primary-600 text-primary-600 px-4 py-2 text-sm font-semibold rounded-lg hover:bg-primary-50 cursor-pointer"
+                className="accion-navegacion inline-flex items-center gap-2 border border-primary-600 text-primary-600 px-4 py-2 text-sm font-semibold rounded-lg hover:bg-primary-50 cursor-pointer"
               >
                 <Upload size={17} />
                 Subir CV
@@ -419,7 +419,7 @@ export default function Cvs() {
               <button
                 type="button"
                 onClick={abrirGeneracionIA}
-                className="borde-ia inline-flex items-center gap-2 text-violet-700 font-semibold px-4 py-2 text-sm rounded-lg cursor-pointer"
+                className="accion-ia-principal borde-ia inline-flex items-center gap-2 text-violet-700 font-semibold px-4 py-2 text-sm rounded-lg cursor-pointer"
               >
                 <Sparkles size={17} />
                 Generar con IA
@@ -438,7 +438,7 @@ export default function Cvs() {
                     <button
                       type="button"
                       onClick={() => { setCvParaImportar(cvRecienSubido); setCvRecienSubido(null); }}
-                      className="borde-ia inline-flex items-center gap-2 px-4 py-2 rounded-lg text-violet-700 font-medium text-sm cursor-pointer"
+                      className="accion-ia-secundaria borde-ia inline-flex items-center gap-2 px-4 py-2 rounded-lg text-violet-700 font-medium text-sm cursor-pointer"
                     >
                       <Sparkles size={16} />
                       Importar a mi perfil
@@ -505,14 +505,48 @@ export default function Cvs() {
 
                         
                       {/* ACCIONES DEL CURRÍCULUM */}
-                        <div className="grid grid-cols-2 gap-2 mt-3">
+                        <div className="acciones-cv grid grid-cols-2 gap-2 mt-3">
+
+                        {/* Editar */}
+                        <button
+                          type="button"
+                          onClick={() => handleEditar(cv)}
+                          className="accion-principal inline-flex items-center justify-center gap-2 px-3 py-2
+                                    border border-slate-300 text-slate-700 rounded-lg
+                                    hover:bg-slate-50 cursor-pointer text-sm transition-colors"
+                        >
+                          <Pencil size={16} />
+                          Editar
+                        </button>
+
+                        {/* Modificar con el chatbot */}
+                        <button
+                          type="button"
+                          onClick={() => handleModificarConChat(cv)}
+                          className="accion-ia-principal borde-ia col-span-2 inline-flex items-center justify-center gap-2 px-3 py-2
+                                    text-violet-700 font-medium rounded-lg cursor-pointer text-sm"
+                        >
+                          <MessageSquare size={17} />
+                          Modificar con chatbot
+                        </button>
+
+                        {/* Importar los datos del CV al perfil laboral (con IA, el usuario confirma) */}
+                        <button
+                          type="button"
+                          onClick={() => setCvParaImportar({ id: cv.id, titulo: cv.titulo })}
+                          className="accion-ia-secundaria borde-ia col-span-2 inline-flex items-center justify-center gap-2 px-3 py-2
+                                    text-violet-700 font-medium rounded-lg cursor-pointer text-sm"
+                        >
+                          <Sparkles size={17} />
+                          Importar a mi perfil
+                        </button>
 
                         {/* Vista previa */}
                         <button
                           type="button"
                           onClick={() => handleVistaPrevia(cv)}
                           disabled={cargandoVistaPrevia}
-                          className="inline-flex items-center justify-center gap-2 px-3 py-2
+                          className="accion-enlace inline-flex items-center justify-center gap-2 px-3 py-2
                                     border border-primary-600 text-primary-600 rounded-lg
                                     hover:bg-primary-50 disabled:opacity-50 cursor-pointer
                                     text-sm transition-colors"
@@ -525,7 +559,7 @@ export default function Cvs() {
                         <button
                           type="button"
                           onClick={() => handleDescargar(cv)}
-                          className="inline-flex items-center justify-center gap-2 px-3 py-2
+                          className="accion-secundaria inline-flex items-center justify-center gap-2 px-3 py-2
                                     bg-primary-600 text-white rounded-lg hover:bg-primary-700
                                     cursor-pointer text-sm transition-colors"
                         >
@@ -538,7 +572,7 @@ export default function Cvs() {
                           <button
                             type="button"
                             onClick={() => handleDescargarOriginal(cv)}
-                            className="col-span-2 inline-flex items-center justify-center
+                            className="accion-secundaria col-span-2 inline-flex items-center justify-center
                                       gap-2 px-3 py-2 border border-primary-300
                                       text-primary-600 rounded-lg hover:bg-primary-50
                                       cursor-pointer text-sm transition-colors"
@@ -548,45 +582,11 @@ export default function Cvs() {
                           </button>
                         )}
 
-                        {/* Modificar con el chatbot */}
-                        <button
-                          type="button"
-                          onClick={() => handleModificarConChat(cv)}
-                          className="borde-ia col-span-2 inline-flex items-center justify-center gap-2 px-3 py-2
-                                    text-violet-700 font-medium rounded-lg cursor-pointer text-sm"
-                        >
-                          <MessageSquare size={17} />
-                          Modificar con chatbot
-                        </button>
-
-                        {/* Importar los datos del CV al perfil laboral (con IA, el usuario confirma) */}
-                        <button
-                          type="button"
-                          onClick={() => setCvParaImportar({ id: cv.id, titulo: cv.titulo })}
-                          className="borde-ia col-span-2 inline-flex items-center justify-center gap-2 px-3 py-2
-                                    text-violet-700 font-medium rounded-lg cursor-pointer text-sm"
-                        >
-                          <Sparkles size={17} />
-                          Importar a mi perfil
-                        </button>
-
-                        {/* Editar */}
-                        <button
-                          type="button"
-                          onClick={() => handleEditar(cv)}
-                          className="inline-flex items-center justify-center gap-2 px-3 py-2
-                                    border border-slate-300 text-slate-700 rounded-lg
-                                    hover:bg-slate-50 cursor-pointer text-sm transition-colors"
-                        >
-                          <Pencil size={16} />
-                          Editar
-                        </button>
-
                         {/* Eliminar */}
                         <button
                           type="button"
                           onClick={() => handleEliminar(cv)}
-                          className="inline-flex items-center justify-center gap-2 px-3 py-2
+                          className="accion-peligro inline-flex items-center justify-center gap-2 px-3 py-2
                                     border border-red-200 text-red-600 rounded-lg
                                     hover:bg-red-50 cursor-pointer text-sm transition-colors"
                         >
@@ -704,7 +704,7 @@ export default function Cvs() {
                 type="button"
                 onClick={cerrarFormulario}
                 disabled={guardando}
-                className={botonSecundario}
+                className={`accion-peligro ${botonSecundario}`}
               >
                 Cancelar
               </button>
@@ -797,7 +797,7 @@ export default function Cvs() {
                 type="button"
                 onClick={cerrarFormulario}
                 disabled={subiendo}
-                className={botonSecundario}
+                className={`accion-peligro ${botonSecundario}`}
               >
                 Cancelar
               </button>
@@ -930,7 +930,7 @@ export default function Cvs() {
               <button
                 type="submit"
                 disabled={generando}
-                className={`${botonPrimario} borde-ia [--ia-fondo:var(--color-primary-600)]`}
+                className={`accion-ia-principal ${botonPrimario} borde-ia [--ia-fondo:var(--color-primary-600)]`}
               >
                 {generando ? (
                   <>
@@ -952,7 +952,7 @@ export default function Cvs() {
                 type="button"
                 onClick={cerrarFormulario}
                 disabled={generando}
-                className={botonSecundario}
+                className={`accion-peligro ${botonSecundario}`}
               >
                 Cancelar
               </button>
@@ -1060,7 +1060,7 @@ export default function Cvs() {
                 type="button"
                 onClick={confirmarEliminacion}
                 disabled={eliminando}
-                className="px-4 py-2 rounded-lg bg-red-600 text-white
+                className="accion-peligro-confirmar px-4 py-2 rounded-lg bg-red-600 text-white
                           hover:bg-red-700 disabled:opacity-50"
               >
                 {eliminando ? "Eliminando..." : "Sí, eliminar"}

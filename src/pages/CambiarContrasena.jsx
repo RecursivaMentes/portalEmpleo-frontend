@@ -248,7 +248,7 @@ export default function CambiarContrasena() {
           <button
             type="submit"
             disabled={cargando}
-            className="mt-7 w-full flex items-center justify-center gap-2 rounded-xl bg-primary-600 px-5 py-3 font-semibold text-white hover:bg-primary-700 disabled:opacity-60 cursor-pointer"
+            className="accion-principal mt-7 w-full flex items-center justify-center gap-2 rounded-xl bg-primary-600 px-5 py-3 font-semibold text-white hover:bg-primary-700 disabled:opacity-60 cursor-pointer"
           >
             {cargando ? (
               <>

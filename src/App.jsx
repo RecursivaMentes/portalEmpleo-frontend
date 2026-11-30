@@ -7,7 +7,9 @@ import AvisosGlobales from './components/Avisos';
 import { cerrarSesionUsuario, obtenerUsuarioIdActual,obtenerDatosPersonales } from './services/usuariosService';
 import Notificaciones from './components/Notificaciones';
 import ActividadPostulacionesIA from './components/ActividadPostulacionesIA';
-import { preparaciones } from './services/postulacionesService';
+import { contarAprobaciones } from './services/postulacionesService';
+import { iniciarTiempoReal, canalDisponible } from './services/signalrService';
+import DisponibilidadServicios from './components/DisponibilidadServicios';
 
 const Empleos = lazy(() => import('./pages/Empleos'));
 const Recomendaciones = lazy(() => import('./pages/Recomendaciones'));
@@ -17,7 +19,7 @@ const Chatbot = lazy(() => import('./pages/Chatbot'));
 const Cvs = lazy(() => import('./pages/Cvs'));
 import FormDatosPersonales from './components/FormDatosPersonales';
 const Postulaciones = lazy(() => import('./pages/Postulaciones'));
-const ConfiguracionPostulaciones = lazy(() => import('./pages/ConfiguracionPostulaciones'));
+
 const PerfilLaboral = lazy(() => import('./pages/PerfilLaboral'));
 const CambiarContrasena = lazy(() => import('./pages/CambiarContrasena'));
 const RecuperarContrasena = lazy(() => import('./pages/RecuperarContrasena'));
@@ -62,15 +64,20 @@ function MenuPostulaciones({ proteger, usuarioId }) {
   const [cantidad, setCantidad] = useState(0);
   useEffect(() => {
     if (!usuarioId) return;
-    let activo = true, ocupado = false;
+    let activo = true, ocupado = false, repetir = false;
     const consultar = async () => {
-      if (!activo || ocupado || document.visibilityState === 'hidden') return;
+      if (!activo || document.visibilityState === 'hidden') return;
+      if (ocupado) { repetir = true; return; }
       ocupado = true;
-      try { const datos = await preparaciones(); if (activo) setCantidad(new Set(datos.filter(x => ['PendienteAprobacion','PendienteAprobacionCv'].includes(x.estado)).map(x => x.id)).size); }
-      catch { /* Conservar la última cantidad confirmada. */ } finally { ocupado = false; }
+      try { const datos = await contarAprobaciones(); if (activo && Number.isInteger(datos?.cantidad)) setCantidad(datos.cantidad); }
+      catch { /* Conservar la última cantidad confirmada. */ }
+      finally { ocupado = false; if (repetir && activo) { repetir = false; void consultar(); } }
     };
     const inicio = window.setTimeout(consultar, 0);
-    const reloj = window.setInterval(consultar, 30000);
+    let ultima = 0;
+    const reloj = window.setInterval(() => {
+      if (!canalDisponible('postulaciones') || Date.now() - ultima >= 120000) { ultima = Date.now(); void consultar(); }
+    }, 30000);
     window.addEventListener('recursiva:ofertas-actualizadas', consultar);
     window.addEventListener('focus', consultar);
     return () => { activo = false; clearTimeout(inicio); clearInterval(reloj); window.removeEventListener('recursiva:ofertas-actualizadas', consultar); window.removeEventListener('focus', consultar); };
@@ -111,17 +118,44 @@ export default function App() {
   const cerrarModal = useCallback(() => setModal({ abierto: false, motivo: '' }), []);
 
   useEffect(() => {
-    const actualizar = () => setUsuarioId(obtenerUsuarioIdActual());
-    obtenerDatosPersonales()
-    .catch(() => {})
-    .finally(() => {
-      actualizar();
-      setVerificandoSesion(false);
-    });
+    let vigente = true, controlador = null, reintento = null;
+    const detener = () => { window.clearTimeout(reintento); controlador?.abort(); controlador = null; };
+    const verificar = async () => {
+      if (!vigente || controlador) return;
+      window.clearTimeout(reintento);
+      const consulta = new AbortController(); controlador = consulta;
+      try {
+        const perfil = await obtenerDatosPersonales(consulta.signal);
+        if (!vigente || consulta.signal.aborted) return;
+        setUsuarioId(perfil?.id ?? null); setVerificandoSesion(false);
+      } catch (err) {
+        if (!vigente || consulta.signal.aborted) return;
+        if (err.status === 401) { setUsuarioId(null); setVerificandoSesion(false); }
+        else {
+          // No confundir un fallo de conexión con una sesión vencida.
+          const usuario = obtenerUsuarioIdActual();
+          if (usuario) { setUsuarioId(usuario); setVerificandoSesion(false); }
+          reintento = window.setTimeout(verificar, 10000);
+        }
+      } finally { if (controlador === consulta) controlador = null; }
+    };
+    const actualizar = () => { detener(); setUsuarioId(obtenerUsuarioIdActual()); setVerificandoSesion(false); };
+    const recuperar = e => { if (e.detail?.servicio === 'usuarios') void verificar(); };
+    void verificar();
     window.addEventListener('auth-changed', actualizar);
-    window.addEventListener('storage', actualizar);
-    return () => { window.removeEventListener('auth-changed', actualizar); window.removeEventListener('storage', actualizar); };
+    window.addEventListener('storage', verificar);
+    window.addEventListener('online', verificar);
+    window.addEventListener('recursiva:servicio-recuperado', recuperar);
+    return () => {
+      vigente = false; detener();
+      window.removeEventListener('auth-changed', actualizar);
+      window.removeEventListener('storage', verificar);
+      window.removeEventListener('online', verificar);
+      window.removeEventListener('recursiva:servicio-recuperado', recuperar);
+    };
   }, []);
+
+  useEffect(() => iniciarTiempoReal(usuarioId), [usuarioId]);
 
   // Cualquier pantalla puede abrir el chat: window.dispatchEvent(new CustomEvent('abrir-chatbot', { detail: { mensaje } }))
   useEffect(() => {
@@ -146,10 +180,10 @@ export default function App() {
   const navegarProtegido = (e, destino) => {
     if (usuarioId) return;
     e.preventDefault();
-    pedirLogin(`Iniciá sesión para acceder a ${destino}.`);
+    if (!verificandoSesion) pedirLogin(`Iniciá sesión para acceder a ${destino}.`);
   };
   const acceso = (elemento) => {
-    if (verificandoSesion) return null; 
+    if (verificandoSesion) return <CargaPagina/>;
     return usuarioId ? elemento : <Pendiente solicitarIngreso={pedirLogin}/>;
   };
   return <>
@@ -166,15 +200,16 @@ export default function App() {
           <NavLink to="/cvs" onClick={(e) => navegarProtegido(e, 'Mis CV')} className={claseEnlace}><FileText size={18}/>Mis CV</NavLink>
           {usuarioId
             ? <div className="ml-auto flex items-center gap-1"><Notificaciones key={usuarioId}/><MenuUsuario salir={salir}/></div>
-            : <button type="button" onClick={() => pedirLogin()} className={`${enlaceBase} ml-auto border-transparent text-slate-600 hover:text-primary-700`}><LogIn size={19}/>Iniciar sesión</button>}
+            : verificandoSesion ? <span role="status" className="ml-auto px-4 py-3 text-xs text-slate-500">Verificando sesión…</span> : <button type="button" onClick={() => pedirLogin()} className={`${enlaceBase} ml-auto border-transparent text-slate-600 hover:text-primary-700`}><LogIn size={19}/>Iniciar sesión</button>}
         </nav></header>
-        {usuarioId && <ActividadPostulacionesIA key={usuarioId}/>}
-        <main><Suspense fallback={<CargaPagina/>}><Routes>
+        <DisponibilidadServicios/>
+        {usuarioId && <ActividadPostulacionesIA key={usuarioId}/> }
+        <main className={usuarioId ? "contenido-con-agente" : undefined}><Suspense fallback={<CargaPagina/>}><Routes>
           <Route path="empleos" element={<Empleos onSolicitarLogin={pedirLogin}/>}/>
           <Route path="recomendaciones" element={acceso(<Recomendaciones usuarioId={usuarioId} onSolicitarLogin={pedirLogin}/>)}/>
           <Route path="chatbot" element={<Navigate to="/empleos" replace/>}/>
           <Route path="cvs" element={acceso(<Cvs/>)}/>
-          <Route path="postulaciones/configuracion" element={acceso(<ConfiguracionPostulaciones/>)}/>
+          <Route path="postulaciones/configuracion" element={acceso(<Navigate to="/postulaciones/pendientes?configuracion=1" replace/>)}/>
           <Route path="postulaciones/:seccion" element={acceso(<Postulaciones/>)}/>
           <Route path="postulaciones" element={<Navigate to="/postulaciones/pendientes" replace/>}/>
           <Route path="perfil/datos" element={acceso(<FormDatosPersonales actualizar/>)}/>
